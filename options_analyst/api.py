@@ -25,6 +25,7 @@ from .regime import detect_regime
 from .risk import RiskManager
 from .safety import ALLOWED
 from .store import Store
+from .lab.registry import PermissionDenied, Registry
 
 WEB = Path(__file__).resolve().parent / "web"
 app = FastAPI(title="Options Analyst (AXIOM V3) - research and paper trading only")
@@ -33,7 +34,8 @@ app = FastAPI(title="Options Analyst (AXIOM V3) - research and paper trading onl
 @lru_cache
 def ctx():
     s = load_settings()
-    return {"settings": s, "provider": make_provider(s), "store": Store(), "calendar": EventCalendar(),
+    store = Store()
+    return {"settings": s, "provider": make_provider(s), "store": store, "registry": Registry(store), "calendar": EventCalendar(),
             "risk": RiskManager()}
 
 
@@ -49,8 +51,18 @@ def status():
             "real_money_execution": "DISABLED (no order code exists; network guard blocks order endpoints)",
             "allowed_hosts": {h: list(p) for h, p in ALLOWED.items()},
             "risk_limits": ctx()["risk"].limits.__dict__,
-            "approved_strategies": 0,
-            "setup_scanner": "NO QUALIFYING SETUPS: no strategy has passed validation yet (Phase 2 builds the lab)"}
+            "phase_note": "Phase 2 Strategy Lab active. Backtests use MODELED option prices (estimates) until recorded chains accumulate.",
+            "data_caveat": ("Yahoo Finance is unofficial, for personal use only, and can break without notice."
+                            if s.data_mode == "YAHOO_UNOFFICIAL" else None),
+            "approved_strategies": sum(v["status"] == "approved" for v in ctx()["registry"].all_versions()),
+            "strategy_counts": _status_counts()}
+
+
+def _status_counts() -> dict:
+    out: dict = {}
+    for v in ctx()["registry"].all_versions():
+        out[v["status"]] = out.get(v["status"], 0) + 1
+    return out
 
 
 # ------------------------------------------------------------- calculator
@@ -260,6 +272,156 @@ def paper_open(cat: str, body: PaperOpenIn):
 @app.get("/api/audit")
 def audit_log(limit: int = 100):
     return read_audit(limit)
+
+
+# ------------------------------------------------------------ strategy lab
+import threading  # noqa: E402
+
+_LAB = {"running": False, "last": None, "error": None}
+
+
+@app.get("/api/lab/ledger")
+def lab_ledger():
+    return ctx()["registry"].winners_losers()
+
+
+@app.get("/api/lab/events")
+def lab_events(limit: int = 200):
+    return ctx()["registry"].ledger(limit=limit)
+
+
+@app.get("/api/lab/versions/{vid}")
+def lab_version(vid: int):
+    reg = ctx()["registry"]
+    try:
+        v = reg.get(vid)
+    except KeyError as exc:
+        raise HTTPException(404, "No such version") from exc
+    from .lab.live import LiveDesk
+
+    ev = LiveDesk(reg, ctx()["provider"], ctx()["store"]).probation_evidence(vid) if v["status"] in (
+        "probation", "awaiting_approval", "approved") else None
+    return {"version": v, "experiments": reg.experiments_for(vid), "probation": ev,
+            "holdout_used": reg.holdout_used(v["family"])}
+
+
+@app.get("/api/lab/scorecard")
+def lab_scorecard():
+    from .lab.pipeline import load_scorecard
+
+    return load_scorecard()
+
+
+@app.get("/api/lab/status")
+def lab_status():
+    return _LAB
+
+
+@app.post("/api/lab/run")
+def lab_run():
+    """Starts the lab in a background thread (it can take several minutes)."""
+    if _LAB["running"]:
+        raise HTTPException(409, "Lab is already running")
+
+    def work():
+        from .data.history import HistoryCache, StooqHistory
+        from .lab.pipeline import Lab, LabConfig, load_universe
+
+        _LAB.update(running=True, error=None)
+        try:
+            c = ctx()
+            cfg = LabConfig()
+            srcs = [c["provider"]] if c["settings"].data_mode == "SYNTHETIC_FIXTURE" else [c["provider"], StooqHistory()]
+            data, notes = load_universe(c["settings"].universe, srcs, HistoryCache(), cfg)
+            _LAB["last"] = {"notes": notes, "results": Lab(c["registry"], data, cfg).run_all()}
+        except Exception as exc:  # noqa: BLE001
+            _LAB["error"] = str(exc)
+        finally:
+            _LAB["running"] = False
+
+    threading.Thread(target=work, daemon=True).start()
+    return {"started": True}
+
+
+class OwnerIn(BaseModel):
+    confirm: str
+    note: str = ""
+
+
+OWNER_PHRASE = "I am the owner"
+
+
+def _owner(body: OwnerIn) -> None:
+    if body.confirm.strip().lower() != OWNER_PHRASE.lower():
+        raise HTTPException(403, f'Type "{OWNER_PHRASE}" to confirm an owner decision')
+
+
+@app.post("/api/lab/versions/{vid}/holdout")
+def lab_holdout(vid: int, body: OwnerIn):
+    _owner(body)
+    from .data.history import HistoryCache, StooqHistory
+    from .lab.pipeline import Lab, LabConfig, load_universe
+
+    c = ctx()
+    cfg = LabConfig()
+    srcs = [c["provider"]] if c["settings"].data_mode == "SYNTHETIC_FIXTURE" else [c["provider"], StooqHistory()]
+    data, _ = load_universe(c["settings"].universe, srcs, HistoryCache(), cfg)
+    try:
+        return Lab(c["registry"], data, cfg).run_holdout(vid, "owner")
+    except PermissionDenied as exc:
+        raise HTTPException(409, str(exc)) from exc
+
+
+@app.post("/api/lab/versions/{vid}/request-approval")
+def lab_request_approval(vid: int):
+    from .lab.live import LiveDesk
+
+    try:
+        return LiveDesk(ctx()["registry"], ctx()["provider"], ctx()["store"]).request_approval(vid)
+    except PermissionDenied as exc:
+        raise HTTPException(409, str(exc)) from exc
+
+
+@app.post("/api/lab/versions/{vid}/{decision}")
+def lab_decide(vid: int, decision: Literal["approve", "reject"], body: OwnerIn):
+    _owner(body)
+    from .lab.live import LiveDesk
+
+    try:
+        LiveDesk(ctx()["registry"], ctx()["provider"], ctx()["store"]).owner_decision(vid, decision == "approve", body.note)
+    except PermissionDenied as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return {"ok": True}
+
+
+@app.post("/api/probation/run")
+def probation_run():
+    from .lab.live import LiveDesk
+
+    return LiveDesk(ctx()["registry"], ctx()["provider"], ctx()["store"]).run_probation()
+
+
+@app.get("/api/scan")
+def scan():
+    from .lab.live import LiveDesk
+
+    return LiveDesk(ctx()["registry"], ctx()["provider"], ctx()["store"]).scan()
+
+
+@app.get("/api/recorder")
+def recorder_status():
+    from .recorder import recorded_days
+
+    days = recorded_days()
+    return {"days_recorded": len(days), "first": days[0] if days else None, "last": days[-1] if days else None}
+
+
+@app.post("/api/recorder/run")
+def recorder_run():
+    from .recorder import record_chains
+
+    c = ctx()
+    return record_chains(c["provider"], c["settings"].universe)
 
 
 @app.get("/")

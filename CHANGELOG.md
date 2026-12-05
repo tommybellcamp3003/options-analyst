@@ -9,3 +9,14 @@
 - Events calendar seeded from federalreserve.gov (FOMC) and bls.gov (CPI); rule-based regime detector.
 - FastAPI backend and minimal dashboard: Command Center, Watchlist, Trade Ideas (NO QUALIFYING SETUPS), Options Calculator, Paper Portfolios, Events, Audit.
 - 69 tests.
+
+## 0.2.0 - 2026-12-05 - Phase 2 Strategy Lab (free data)
+- Yahoo Finance provider (default), FRED volatility indexes, Stooq fallback, raw download cache.
+- Nightly option-chain recorder (immutable gzip JSONL) and CLI.
+- Modeled option chains with labelled estimates; event-driven backtester with bid/ask fills and window purging.
+- Skeptic: Deflated Sharpe, PBO (CSCV), block bootstrap, 2x cost stress, random-entry benchmark, parameter stability, profit concentration.
+- Registry with state machine, role permissions, duplicate/renamed-failure refusal, synthetic-data promotion block, one-time owner-authorized holdout.
+- Librarian WINNERS/LOSERS ledger (append-only), Refiner (bounded), CIO pipeline.
+- Paper probation, owner approval flow, Setup Scanner with deterministic Why explanations.
+- Dashboard: Strategy Lab, Winners/Losers, live Trade Ideas, recorder status.
+- 97 tests.

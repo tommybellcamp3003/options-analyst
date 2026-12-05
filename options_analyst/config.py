@@ -29,10 +29,20 @@ class Settings:
     risk_free_rate: float = 0.04
     universe: list[str] = field(default_factory=lambda: list(DEFAULT_UNIVERSE))
     starting_paper_equity: float = 100_000.0
+    data_provider: str = "auto"  # auto | tradier | yahoo | fixture
 
     @property
     def data_mode(self) -> str:
-        return "TRADIER_SANDBOX" if self.tradier_token else "SYNTHETIC_FIXTURE"
+        choice = self.data_provider
+        if choice == "auto":
+            if self.tradier_token:
+                return "TRADIER_SANDBOX"
+            try:
+                import yfinance  # noqa: F401
+                return "YAHOO_UNOFFICIAL"
+            except ImportError:
+                return "SYNTHETIC_FIXTURE"
+        return {"tradier": "TRADIER_SANDBOX", "yahoo": "YAHOO_UNOFFICIAL"}.get(choice, "SYNTHETIC_FIXTURE")
 
 
 def load_settings() -> Settings:
@@ -44,12 +54,18 @@ def load_settings() -> Settings:
         risk_free_rate=float(os.environ.get("OA_RISK_FREE_RATE", "0.04")),
         universe=[s.strip().upper() for s in uni.split(",")] if uni else list(DEFAULT_UNIVERSE),
         starting_paper_equity=float(os.environ.get("OA_PAPER_EQUITY", "100000")),
+        data_provider=os.environ.get("OA_DATA_PROVIDER", "auto").lower(),
     )
 
 
 def make_provider(settings: Settings):
     from .data.providers import FixtureProvider, TradierSandboxProvider
 
-    if settings.tradier_token:
-        return TradierSandboxProvider(settings.tradier_token, settings.tradier_base_url)
+    mode = settings.data_mode
+    if mode == "TRADIER_SANDBOX":
+        return TradierSandboxProvider(settings.tradier_token or "", settings.tradier_base_url)
+    if mode == "YAHOO_UNOFFICIAL":
+        from .data.yahoo import YahooProvider
+
+        return YahooProvider(rate=settings.risk_free_rate)
     return FixtureProvider(r=settings.risk_free_rate)

@@ -35,7 +35,7 @@ ul.tight{margin:4px 0;padding-left:18px}
 </head>
 <body>
 <header>
-  <div><h1>Options Analyst</h1><div class="sub">AXIOM V3 · research &amp; paper trading only · Phase 1 Foundation</div></div>
+  <div><h1>Options Analyst</h1><div class="sub">AXIOM V3 · research &amp; paper trading only · Phase 2 Strategy Lab</div></div>
   <nav id="nav"></nav>
   <button id="theme" title="Light/dark">◐</button>
 </header>
@@ -47,16 +47,29 @@ ul.tight{margin:4px 0;padding-left:18px}
     <div class="card"><h3>Market regime (SPY, rule-based)</h3><div id="regime"></div></div>
     <div class="card"><h3>Upcoming events (90 days)</h3><div id="events-mini"></div></div>
   </div>
-  <div class="card" style="margin-top:14px"><h3>Safety &amp; data status</h3><div id="safety"></div></div>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card"><h3>Safety &amp; data status</h3><div id="safety"></div></div>
+    <div class="card"><h3>Chain recorder (free history)</h3><div id="rec"></div></div>
+  </div>
 </section>
 
 <section id="watchlist"><div class="card"><h3>Research universe</h3><div id="wl"></div></div></section>
 
-<section id="ideas">
-  <div class="empty"><div class="big">NO QUALIFYING SETUPS</div>
-  <p>No strategy has passed the validation pipeline yet (development → walk-forward → out-of-sample → holdout → paper probation → your approval).<br>
-  The Setup Scanner only suggests trades from approved strategies, so this page stays empty until Phase 2 produces a survivor. That is by design.</p></div>
+<section id="ideas"><div id="scan"><div class="muted">Scanning…</div></div></section>
+
+<section id="lab">
+  <div class="card"><h3>Strategy Laboratory</h3>
+    <p class="muted" style="margin-top:0">Pipeline: register → development 2018–2022 (every setting counted) → walk-forward → overfitting check → independent out-of-sample → <b>your</b> holdout authorization → paper probation on real data → <b>your</b> approval. Backtests use <b>modeled option prices (estimates)</b>, so passing here is provisional.</p>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn" onclick="labRun()">Run the lab</button><button class="btn ghost" onclick="probRun()">Run today's paper probation step</button><span id="labstat" class="muted"></span></div>
+  </div>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card"><h3>Waiting for you</h3><div id="lab-owner"></div></div>
+    <div class="card"><h3>Scorecard (provisional)</h3><div id="lab-score"></div></div>
+  </div>
+  <div class="card" style="margin-top:14px"><h3>Lab activity (ledger events)</h3><div id="lab-events"></div></div>
 </section>
+
+<section id="ledger"><div id="wl-ledger"></div></section>
 
 <section id="calc">
   <div class="grid g2">
@@ -91,7 +104,7 @@ ul.tight{margin:4px 0;padding-left:18px}
 </main>
 
 <script>
-const TABS=[["command","Command Center"],["watchlist","Watchlist"],["ideas","Trade Ideas"],["calc","Options Calculator"],["paper","Paper Portfolios"],["events","Events"],["audit","Audit"]];
+const TABS=[["command","Command Center"],["watchlist","Watchlist"],["ideas","Trade Ideas"],["lab","Strategy Lab"],["ledger","Winners / Losers"],["calc","Options Calculator"],["paper","Paper Portfolios"],["events","Events"],["audit","Audit"]];
 const $=s=>document.querySelector(s), fmt=(x,d=2)=>x==null?'—':Number(x).toLocaleString(undefined,{minimumFractionDigits:d,maximumFractionDigits:d});
 const money=x=>x==null?'—':(x<0?'−$':'$')+fmt(Math.abs(x)), pct=x=>x==null?'—':(x*100).toFixed(2)+'%', esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 async function j(u,o){const r=await fetch(u,o);const b=await r.json().catch(()=>({}));if(!r.ok)throw b;return b}
@@ -103,17 +116,18 @@ const cssv=n=>getComputedStyle(document.documentElement).getPropertyValue(n).tri
 
 let STATUS;
 async function boot(){STATUS=await j('/api/status');
-  $('#banners').innerHTML=(STATUS.data_mode==='SYNTHETIC_FIXTURE'?`<div class="banner syn"><b>SYNTHETIC DATA.</b> No Tradier sandbox token is configured, so prices, chains and history below are generated test fixtures, not market data. Add TRADIER_SANDBOX_TOKEN to .env to use real (delayed) data.</div>`:'')+
-  `<div class="banner safe">Real-money execution: <b>disabled</b>. Paper fills only, at observed bid/ask plus slippage and fees.</div>`;
+  $('#banners').innerHTML=(STATUS.data_mode==='SYNTHETIC_FIXTURE'?`<div class="banner syn"><b>SYNTHETIC DATA.</b> No data source is configured (install yfinance or add a Tradier sandbox token), so prices, chains and history below are generated test fixtures, not market data. Add TRADIER_SANDBOX_TOKEN to .env to use real (delayed) data.</div>`:'')+
+  (STATUS.data_caveat?`<div class="banner syn">${esc(STATUS.data_caveat)}</div>`:'')+`<div class="banner safe">Real-money execution: <b>disabled</b>. Paper fills only, at observed bid/ask plus slippage and fees.</div>`;
   show(location.hash.slice(1)||'command')}
 
 const LOAD={
  async command(){const [rg,ev,pf]=await Promise.all([j('/api/regime'),j('/api/events?days=90'),j('/api/portfolios')]);
   const eq=pf.reduce((a,p)=>a+p.equity_at_entry_marks,0), open=pf.reduce((a,p)=>a+p.open_positions.length,0);
-  $('#tiles').innerHTML=[["Approved strategies",STATUS.approved_strategies,"Phase 2 lab not built yet"],["Qualifying setups","None","Scanner needs approved strategies"],["Paper equity (all 3)",'$'+fmt(eq,0),open+" open positions"],["Data mode",STATUS.data_mode.replace('_',' '),"Universe: "+STATUS.universe.length+" tickers"]]
+  $('#tiles').innerHTML=[["Approved strategies",STATUS.approved_strategies,Object.entries(STATUS.strategy_counts).map(([k,v])=>k+' '+v).join(' · ')||'Lab not run yet'],["Qualifying setups",STATUS.approved_strategies?'See Trade Ideas':'None',"Only approved strategies can produce ideas"],["Paper equity (all 3)",'$'+fmt(eq,0),open+" open positions"],["Data mode",STATUS.data_mode.replace('_',' '),"Universe: "+STATUS.universe.length+" tickers"]]
    .map(([a,b,c])=>`<div class="card"><h3>${a}</h3><div class="big">${esc(b)}</div><div class="muted">${esc(c)}</div></div>`).join('');
   $('#regime').innerHTML=`<div>${rg.labels.map(l=>`<span class="chip">${l}</span>`).join('')}</div><div class="kv" style="margin-top:8px">${Object.entries(rg.metrics).map(([k,v])=>`<div>${k}</div><div>${typeof v==='number'&&Math.abs(v)<1?pct(v):fmt(v)}</div>`).join('')}</div><ul class="tight muted">${rg.notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul>`;
   $('#events-mini').innerHTML=ev.length?`<table>${ev.slice(0,8).map(e=>`<tr><td>${e.day}</td><td>${e.kind}</td><td class="muted">${e.status.toLowerCase()}</td></tr>`).join('')}</table>`:'<div class="muted">None loaded</div>';
+  const rc=await j('/api/recorder');$('#rec').innerHTML=`<div class="kv"><div>Days recorded</div><div>${rc.days_recorded}</div><div>First / last</div><div>${rc.first||'—'} / ${rc.last||'—'}</div></div><p class="muted">Saves every option chain 14–120 days out, each evening after the close, to build free real history. Schedule it daily (see README).</p><button class="btn ghost" onclick="recNow(this)">Record now</button>`;
   const L=STATUS.risk_limits;$('#safety').innerHTML=`<div class="kv"><div>Execution</div><div>${esc(STATUS.real_money_execution)}</div><div>Allowed hosts</div><div>${Object.entries(STATUS.allowed_hosts).map(([h,p])=>`${h} (GET ${p.join(', ')})`).join('; ')}</div><div>Risk per idea</div><div>normal ${pct(L.normal_risk_per_idea)}, hard cap ${pct(L.absolute_risk_per_idea)}</div><div>Aggregate / ticker / sector</div><div>${pct(L.aggregate_open_risk)} / ${pct(L.single_ticker_risk)} / ${pct(L.correlated_sector_risk)}</div><div>Undefined-risk selling</div><div>${L.allow_undefined_risk_selling?'allowed':'prohibited'}</div></div>`},
  async watchlist(){$('#wl').innerHTML='<div class="muted">Loading…</div>';const w=await j('/api/watchlist');
   $('#wl').innerHTML=`<table><thead><tr><th>Ticker</th><th>Sector</th><th class="n">Price</th><th class="n">1d</th><th class="n">5d</th><th class="n">HV20</th><th>Trend</th><th>Events (8 wks)</th><th>Strategy matches</th><th>Data</th></tr></thead><tbody>${w.rows.map(r=>r.error?`<tr><td>${r.symbol}</td><td colspan=9 class="bad">${esc(r.error)}</td></tr>`:
@@ -172,6 +186,39 @@ function plot(r){const el=$('#c-plot'),W=el.clientWidth||800,H=340,m={l:64,r:14,
  const leg=series.map(s=>`<span style="margin-right:14px"><span style="display:inline-block;width:18px;border-top:${s.w}px ${s.dash?'dashed':'solid'} ${s.color};vertical-align:middle"></span> ${s.name}</span>`).join('')+'<span class="muted">● breakeven</span>';
  el.innerHTML=`<svg width="100%" viewBox="0 0 ${W} ${H}" role="img" aria-label="Payoff chart">${g}</svg><div style="font-size:12px;margin-top:4px">${leg}</div>`}
 window.addEventListener('hashchange',()=>{const t=location.hash.slice(1);if(t&&!$('#'+t).classList.contains('on'))show(t)});
+
+async function recNow(b){b.disabled=true;b.textContent='Recording…';try{const r=await j('/api/recorder/run',{method:'POST'});b.textContent=`Saved ${r.reduce((a,x)=>a+x.contracts,0)} contracts`}catch(e){b.textContent='Failed: '+esc(e.detail||'')}}
+const post=(u,b)=>j(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})});
+const statusChip=s=>`<span class="chip ${['approved','observation'].includes(s)?'good':['rejected','retired','suspended'].includes(s)?'bad':''}">${s}</span>`;
+function mtab(m){if(!m||!m.trades)return '<span class="muted">no trades</span>';return `${m.trades} trades · exp ${fmt(m.expectancy_ror,3)} R · win ${pct(m.win_rate)} · PF ${m.profit_factor??'—'} · DD ${pct(m.max_drawdown)}`}
+async function labRun(){try{await post('/api/lab/run');labPoll()}catch(e){$('#labstat').textContent=e.detail||'error'}}
+async function labPoll(){const s=await j('/api/lab/status');$('#labstat').innerHTML=s.running?'Running… (several minutes; you can leave this page)':s.error?`<span class="bad">${esc(s.error)}</span>`:s.last?'Last run finished. See Winners / Losers.':'';if(s.running)setTimeout(labPoll,4000);else LOAD.lab&&document.querySelector('#lab.on')&&LOAD.lab(true)}
+async function probRun(){$('#labstat').textContent='Running probation step…';const r=await post('/api/probation/run');$('#labstat').textContent=`Opened ${r.opened.length}, closed ${r.closed.length}, skipped ${r.skipped.length}, errors ${r.errors.length}`}
+async function ownerAct(vid,act){const confirm=prompt(`Type "I am the owner" to ${act} version #${vid}`);if(!confirm)return;let note='';if(act!=='holdout'){note=prompt('Note explaining your decision (required)')||'';if(!note)return}
+ try{const r=await post(`/api/lab/versions/${vid}/${act}`,{confirm,note});alert(JSON.stringify(r,null,1).slice(0,600));LOAD.lab()}catch(e){alert(typeof e.detail==='string'?e.detail:JSON.stringify(e))}}
+async function reqAppr(vid){try{await post(`/api/lab/versions/${vid}/request-approval`);LOAD.lab()}catch(e){alert(e.detail)}}
+Object.assign(LOAD,{
+ async ideas(){const r=await j('/api/scan');const card=i=>`<div class="card"><h3>${i.symbol} · ${i.structure.replaceAll('_',' ')} · ${statusChip(i.status)}</h3>
+  <div class="kv"><div>Underlying</div><div>${fmt(i.underlying_price)} (signal ${i.signal_day})</div><div>Expiry</div><div>${i.expiry} (${i.dte} DTE)</div>
+  <div>Legs</div><div>${i.legs.map(l=>`${l.qty>0?'Buy':'Sell'} ${l.kind} ${l.strike} @ ${l.qty>0?l.ask:l.bid} (Δ ${fmt(l.delta,2)}, IV ${pct(l.iv)})`).join('<br>')}</div>
+  <div>Net premium</div><div>${money(i.net_premium)}</div><div>Max loss / profit</div><div class="bad">${money(i.max_loss)}</div><div></div><div class="good">${i.max_profit==null?'Unlimited':money(i.max_profit)}</div>
+  <div>Breakevens</div><div>${i.breakevens.join(', ')}</div><div>Risk Manager</div><div>${statusChip(i.risk.decision==='APPROVED'?'approved':'rejected').replace(/approved|rejected/,i.risk.decision)}</div>
+  <div>Evidence</div><div>${mtab(i.evidence)} <span class="muted">(${i.evidence.evidence_type})</span></div></div>
+  <p><b>Why:</b> ${esc(i.why)}</p>${i.risk.warnings.length?`<ul class="tight muted">${i.risk.warnings.map(w=>`<li>${esc(w)}</li>`).join('')}</ul>`:''}</div>`;
+  $('#scan').innerHTML=(typeof r.ideas==='string'?`<div class="empty"><div class="big">NO QUALIFYING SETUPS</div><p>No approved strategy has a signal today (regime: ${r.regime.join(', ')}). Ideas only come from strategies that passed every validation step, paper probation and your approval.</p></div>`:`<div class="grid g2">${r.ideas.map(card).join('')}</div>`)+
+  (r.experimental.length?`<h3 style="margin:18px 0 8px">Experimental (strategies in paper probation, NOT approved)</h3><div class="grid g2">${r.experimental.map(card).join('')}</div>`:'')},
+ async lab(){const [L,sc,ev]=await Promise.all([j('/api/lab/ledger'),j('/api/lab/scorecard'),j('/api/lab/events?limit=80')]);labPoll();
+  const ip=L.in_progress;const own=ip.filter(v=>['final_pending','probation','awaiting_approval'].includes(v.status));
+  $('#lab-owner').innerHTML=own.length?`<table>${own.map(v=>`<tr><td>#${v.id} ${esc(v.name)}<br>${statusChip(v.status)}</td><td>${v.status==='final_pending'?`Passed out-of-sample on modeled prices. <button class="btn ghost" onclick="ownerAct(${v.id},'holdout')">Authorize holdout test</button>`:v.status==='probation'?`Paper trading on real data. <button class="btn ghost" onclick="reqAppr(${v.id})">Request approval</button>`:`<button class="btn" onclick="ownerAct(${v.id},'approve')">Approve</button> <button class="btn ghost" onclick="ownerAct(${v.id},'reject')">Reject</button>`}</td></tr>`).join('')}</table>`:'<div class="muted">Nothing needs your decision.</div>';
+  $('#lab-score').innerHTML=`<p class="warn" style="margin-top:0">${esc(sc.status)}</p><div class="kv">${Object.entries(sc.gates).map(([k,v])=>`<div>${k.replaceAll('_',' ')}</div><div>${v}</div>`).join('')}<div>probation</div><div>${sc.probation.min_weeks} weeks, ${sc.probation.min_trades}+ trades (target ${sc.probation.target_trades})</div></div>`;
+  $('#lab-events').innerHTML=ev.length?`<table>${ev.map(e=>`<tr><td class="muted" style="white-space:nowrap">${String(e.ts).slice(0,19).replace('T',' ')}</td><td>${e.actor}</td><td>${e.event}</td><td>${esc(e.family||'')}${e.version_id?' #'+e.version_id:''}</td><td style="font-size:12px" class="muted">${esc((e.detail&&(e.detail.reason||''))).slice(0,160)}</td></tr>`).join('')}</table>`:'<div class="muted">The lab has not run yet. Press "Run the lab".</div>'},
+ async ledger(){const L=await j('/api/lab/ledger');const row=v=>`<details class="card" style="margin-bottom:8px"><summary><b>#${v.id} ${esc(v.name)}</b> v${v.version} ${statusChip(v.status)} <span class="muted">${v.structure.replaceAll('_',' ')} · ${esc(JSON.stringify(v.params))} · ${v.data_labels.join(', ')}</span></summary>
+  <p>${esc(v.hypothesis)}</p><table><tr><th>Experiment</th><th>Settings</th><th>Window</th><th>Result</th><th>Code</th></tr>${v.experiments.map(e=>`<tr><td>${e.kind}</td><td class="muted" style="font-size:12px">${esc(JSON.stringify(e.params||{}))}</td><td>${e.window.join(' → ')}</td><td>${mtab(e.metrics)}</td><td class="muted">${e.code_version}</td></tr>`).join('')}</table>
+  ${v.verdict?`<p><b>Skeptic verdict: ${v.verdict.verdict}</b></p>${v.verdict.failed?.length?`<ul class="tight bad">${v.verdict.failed.map(f=>`<li>${esc(f)}</li>`).join('')}</ul>`:''}${v.verdict.passed?.length?`<ul class="tight good">${v.verdict.passed.map(f=>`<li>${esc(f)}</li>`).join('')}</ul>`:''}`:''}</details>`;
+  const sec=(t,arr,empty)=>`<h3 style="margin:14px 0 8px">${t} (${arr.length})</h3>${arr.length?arr.map(row).join(''):`<div class="muted">${empty}</div>`}`;
+  $('#wl-ledger').innerHTML=`<div class="card muted">Permanent, append-only record of every hypothesis, variant, test and decision. Failed ideas are never deleted, and a renamed copy of a failed rule is automatically refused.</div>`+
+   sec('Winners: approved',L.winners,'None yet. That is normal: most ideas should fail.')+sec('In progress',L.in_progress,'None')+sec('Losers: rejected / retired',L.losers,'None yet')}
+});
 preset('bcs');boot();
 </script>
 </body>

@@ -10,6 +10,7 @@ def client(tmp_path_factory):
     mp.setenv("OA_DATABASE_URL", f"sqlite:///{d}/t.db")
     mp.setenv("OA_AUDIT_LOG", str(d / "audit.jsonl"))
     mp.delenv("TRADIER_SANDBOX_TOKEN", raising=False)
+    mp.setenv("OA_DATA_PROVIDER", "fixture")
     from options_analyst import api
     api.ctx.cache_clear()
     yield TestClient(api.app)
@@ -21,7 +22,8 @@ def test_status_reports_synthetic_and_no_execution(client):
     s = client.get("/api/status").json()
     assert s["data_mode"] == "SYNTHETIC_FIXTURE"
     assert "DISABLED" in s["real_money_execution"]
-    assert "NO QUALIFYING SETUPS" in s["setup_scanner"]
+    assert s["approved_strategies"] == 0
+    assert client.get("/api/scan").json()["ideas"] == "NO QUALIFYING SETUPS"
 
 
 def test_calculator_bull_call(client):

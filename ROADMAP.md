@@ -1,27 +1,28 @@
 # Roadmap (spec §31; each phase needs owner authorization before the next)
 
-## Phase 1 - Foundation ✅ built (awaiting sign-off)
-Repository, architecture, DB, provider interfaces, basic ingestion, quality
-checks, calculation engine, calculator, minimal dashboard, paper accounting,
-Risk Manager, events, basic regime, sandbox restrictions, labeled fixtures.
+## Phase 1 - Foundation ✅
+Calculation engine, calculator, paper-only safety, providers + quality checks,
+ingestion, Risk Manager, paper accounting, events, basic regime, dashboard.
 
-Remaining Phase 1 items once a token is available: verify Tradier sandbox
-ingestion end to end (B1); earnings dates (B4); VIX for regime (B5).
+## Phase 2 - Strategy Lab ✅ built (free-data edition, awaiting sign-off)
+Inventor library, Backtester (modeled chains, bid/ask fills, purge at window
+edges), walk-forward, PBO, Deflated Sharpe, bootstrap, cost stress,
+random-entry benchmark, Refiner (bounded), Librarian ledger, registry with
+state machine + role permissions, protected holdout, provisional scorecard,
+three portfolios, paper probation, owner approval, Setup Scanner,
+deterministic Why Explainer, nightly chain recorder, dashboard pages.
 
-## Phase 2 - Strategy Lab
-CIO, orchestrator, Inventor, Backtester (event-driven, realistic fills,
-2018-2022 development), Skeptic (Deflated Sharpe, PBO, block bootstrap,
-purged CV, cost stress), Refiner, Librarian (WINNERS/LOSERS ledger,
-append-only), benchmarks, Paper Execution Auditor, registry, budgets,
-walk-forward, protected holdout, scorecard, three portfolios wired to
-strategies, approval flow, Setup Scanner. Requires B2 and B3.
+Next inside Phase 2 once data exists:
+- Calibrate the modeled IV/spread assumptions against recorded chains.
+- Backtest directly on recorded chains when enough history accumulates.
+- AI-assisted Inventor (proposals only, registered like any other hypothesis).
 
-## Phase 3 - Intelligence
-News Scout, Flow Scout (Quiver), Editor (on-demand 2-minute briefing),
-Sentiment Gauge (0-100 with confidence), Why Explainer, intelligence
-dashboard. Each feature must be archived point-in-time and proven out-of-sample
-before influencing decisions.
+## Phase 3 - Intelligence (free sources only)
+News Scout (Fed, BLS, SEC EDGAR, company releases, public headline feeds),
+Flow Scout (Quiver if a plan is added; otherwise volume/OI from recordings),
+Editor (on-demand briefing), Sentiment Gauge, LLM Why Explainer. Each feature
+archived point-in-time and proven out-of-sample before it influences decisions.
 
 ## Phase 4 - Advanced
-Strategy Health Monitor, Weekly Review, portfolio correlations/allocation/
-attribution, stress tests, Agent Control Center, remaining UI (Next.js).
+Strategy Health Monitor, Weekly Review, portfolio correlations/allocation,
+stress tests, Agent Control Center, Next.js UI.

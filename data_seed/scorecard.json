@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "status": "PROVISIONAL - set by Claude as a starting point; the owner must review and set final values (BLOCKERS.md B3)",
+  "set_at": "2026-12-05",
+  "risk_fraction_per_trade": 0.01,
+  "gates": {
+    "min_dev_trades": 60,
+    "min_oos_trades": 25,
+    "min_expectancy_ror": 0.0,
+    "min_profit_factor": 1.15,
+    "max_drawdown": 0.15,
+    "min_dsr": 0.90,
+    "max_bootstrap_p": 0.10,
+    "max_pbo": 0.50,
+    "max_random_benchmark_p": 0.10,
+    "min_param_neighbor_share": 0.5
+  },
+  "holdout_gates": {
+    "min_trades": 10,
+    "min_expectancy_ror": 0.0,
+    "min_profit_factor": 1.0
+  },
+  "probation": {
+    "min_weeks": 8,
+    "target_trades": 30,
+    "min_trades": 15
+  }
+}
