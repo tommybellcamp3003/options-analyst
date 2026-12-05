@@ -1,0 +1,30 @@
+date,kind,symbol,status,source,note
+2026-01-28,FOMC,*,CONFIRMED,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm (retrieved 2026-12-05),decision day (second day of meeting)
+2026-03-18,FOMC,*,CONFIRMED,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm (retrieved 2026-12-05),decision day (second day of meeting)
+2026-04-29,FOMC,*,CONFIRMED,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm (retrieved 2026-12-05),decision day (second day of meeting)
+2026-06-17,FOMC,*,CONFIRMED,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm (retrieved 2026-12-05),decision day (second day of meeting)
+2026-07-29,FOMC,*,CONFIRMED,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm (retrieved 2026-12-05),decision day (second day of meeting)
+2026-09-16,FOMC,*,CONFIRMED,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm (retrieved 2026-12-05),decision day (second day of meeting)
+2026-10-28,FOMC,*,CONFIRMED,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm (retrieved 2026-12-05),decision day (second day of meeting)
+2026-12-09,FOMC,*,CONFIRMED,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm (retrieved 2026-12-05),decision day (second day of meeting)
+2027-01-27,FOMC,*,TENTATIVE,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm (retrieved 2026-12-05),decision day; Fed lists 2027 dates as tentative
+2027-03-17,FOMC,*,TENTATIVE,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm (retrieved 2026-12-05),decision day; Fed lists 2027 dates as tentative
+2027-04-28,FOMC,*,TENTATIVE,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm (retrieved 2026-12-05),decision day; Fed lists 2027 dates as tentative
+2027-06-09,FOMC,*,TENTATIVE,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm (retrieved 2026-12-05),decision day; Fed lists 2027 dates as tentative
+2027-07-28,FOMC,*,TENTATIVE,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm (retrieved 2026-12-05),decision day; Fed lists 2027 dates as tentative
+2027-09-15,FOMC,*,TENTATIVE,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm (retrieved 2026-12-05),decision day; Fed lists 2027 dates as tentative
+2027-10-27,FOMC,*,TENTATIVE,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm (retrieved 2026-12-05),decision day; Fed lists 2027 dates as tentative
+2027-11-17,FOMC,*,TENTATIVE,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm (retrieved 2026-12-05),decision day; Fed lists 2027 dates as tentative
+2026-12-10,CPI,*,SCHEDULED,https://www.bls.gov/schedule/news_release/cpi.htm (retrieved 2026-12-05),08:30 ET release
+2027-01-13,CPI,*,SCHEDULED,https://www.bls.gov/schedule/news_release/cpi.htm (retrieved 2026-12-05),08:30 ET release
+2027-02-11,CPI,*,SCHEDULED,https://www.bls.gov/schedule/news_release/cpi.htm (retrieved 2026-12-05),08:30 ET release
+2027-03-10,CPI,*,SCHEDULED,https://www.bls.gov/schedule/news_release/cpi.htm (retrieved 2026-12-05),08:30 ET release
+2027-04-13,CPI,*,SCHEDULED,https://www.bls.gov/schedule/news_release/cpi.htm (retrieved 2026-12-05),08:30 ET release
+2027-05-12,CPI,*,SCHEDULED,https://www.bls.gov/schedule/news_release/cpi.htm (retrieved 2026-12-05),08:30 ET release
+2027-06-10,CPI,*,SCHEDULED,https://www.bls.gov/schedule/news_release/cpi.htm (retrieved 2026-12-05),08:30 ET release
+2027-07-14,CPI,*,SCHEDULED,https://www.bls.gov/schedule/news_release/cpi.htm (retrieved 2026-12-05),08:30 ET release
+2027-08-11,CPI,*,SCHEDULED,https://www.bls.gov/schedule/news_release/cpi.htm (retrieved 2026-12-05),08:30 ET release
+2027-09-14,CPI,*,SCHEDULED,https://www.bls.gov/schedule/news_release/cpi.htm (retrieved 2026-12-05),08:30 ET release
+2027-10-14,CPI,*,SCHEDULED,https://www.bls.gov/schedule/news_release/cpi.htm (retrieved 2026-12-05),08:30 ET release
+2027-11-10,CPI,*,SCHEDULED,https://www.bls.gov/schedule/news_release/cpi.htm (retrieved 2026-12-05),08:30 ET release
+2027-12-10,CPI,*,SCHEDULED,https://www.bls.gov/schedule/news_release/cpi.htm (retrieved 2026-12-05),08:30 ET release
