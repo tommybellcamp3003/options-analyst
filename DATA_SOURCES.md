@@ -2,14 +2,19 @@
 
 | Source | Use | Status | Cost |
 |---|---|---|---|
+| **Yahoo Finance** (yfinance) | **Default.** Daily history; current option chains (bid/ask, volume, OI, IV); Greeks computed by our engine | Offline-tested; live check on owner's machine (B1). Unofficial, personal use, can break | Free |
+| Option-chain recorder | Saves real chains nightly to `var/chains/` to build history | Built | Free |
+| Modeled chains | Estimated historical option prices for backtests (MODELED_ESTIMATE) | Built | Free |
+| Stooq | Fallback daily stock history | Unverified | Free |
 | Tradier **sandbox** API | quotes, chains, Greeks/IV (ORATS via Tradier), expirations, daily history. Delayed ~15 min. | Adapter built, mocked tests pass; **live verification pending token** | Free |
 | SYNTHETIC fixture | Tests and demo when no token. Labelled `SYNTHETIC_FIXTURE` everywhere. | Built | Free |
 | federalreserve.gov FOMC calendar | FOMC decision days 2026 (confirmed) and 2027 (tentative) | Seeded 2026-12-05 | Free |
 | bls.gov CPI schedule | CPI release dates Dec 2026 - Dec 2027 | Seeded 2026-12-05 | Free |
-| ThetaData or Massive (Polygon) | Historical option chains with bid/ask for backtests | **Not chosen; requires owner approval to purchase** | Paid |
-| FRED / ALFRED | VIX, rates, macro with vintages | Planned | Free |
+| ThetaData or Massive (Polygon) | Historical option chains with bid/ask | **Declined for now by owner** | Paid |
+| Webull OpenAPI | Possible later data source (owner plans to connect) | Not built; read-only key required (B5) | Account + data subscription |
+| FRED | VIXCLS, VXNCLS, RVXCLS, VXDCLS volatility indexes | Built; format verified 2026-12-05 | Free |
 | Quiver Quant | insider, congress, dark pool | Planned (Phase 3) | Plan required |
-| News (Reuters, CNBC, WSJ, NYT, Bloomberg, Fed, SEC) | headlines / filings | Planned (Phase 3); public or licensed only, no paywall bypass | Varies |
+| News: Fed, BLS, SEC EDGAR, company releases, public headline feeds | Phase 3 | Planned; owner has no subscriptions, so free sources only, no paywall bypass | Free |
 | X, Reddit, StockTwits | sentiment | Planned (Phase 3) | Varies |
 
 Every record stores `source`, `label`, `as_of`, `ingested_at` and

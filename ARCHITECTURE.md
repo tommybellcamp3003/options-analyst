@@ -1,4 +1,4 @@
-# Architecture (Phase 1)
+# Architecture (Phases 1-2)
 
 ```
 options_analyst/
@@ -19,6 +19,19 @@ options_analyst/
   events.py          Events Calendar (Agent 13) from sourced seed CSV
   regime.py          Basic rule-based Regime Detector (Agent 12)
   config.py          Settings from environment / .env
+  data/yahoo.py      Yahoo Finance provider (yfinance), default data source
+  data/history.py    FRED + Stooq downloaders and immutable raw download cache (var/raw)
+  recorder.py        Nightly option-chain recorder (var/chains/<date>/<SYM>.jsonl.gz)
+  lab/
+    strategies.py    Frozen strategy specs, signals, Inventor hypothesis library
+    modeled.py       MODELED_ESTIMATE option prices from free history (IV + spread models)
+    backtest.py      Event-driven Backtester (next-day entry, bid/ask fills, window purge)
+    metrics.py       Scorecard metrics and equity curve
+    skeptic.py       DSR, PBO (CSCV), block bootstrap, hard gates
+    registry.py      Versions, experiments, append-only ledger, state machine, holdout lock
+    pipeline.py      CIO pipeline: dev grid, walk-forward, Refiner, OOS, holdout
+    live.py          Paper probation, owner approval, Setup Scanner, Why Explainer
+  cli.py             Command line (record, lab, holdout, probation, approve, scan, ledger)
   api.py             FastAPI routes
   web/index.html     Minimal dashboard (no build step, no third-party scripts)
 data_seed/events.csv FOMC (federalreserve.gov) and CPI (bls.gov) dates with sources

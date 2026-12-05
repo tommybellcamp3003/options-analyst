@@ -10,21 +10,21 @@ it has never seen. News, sentiment and AI commentary are supporting inputs and
 must prove they improve out-of-sample results before they influence anything.
 The system is allowed to conclude that no reliable edge exists.
 
-The full specification is in [`docs/AXIOM_Options_Analyst_V3_Master_Prompt.pdf`](docs/AXIOM_Options_Analyst_V3_Master_Prompt.pdf),
+Full specification: [`docs/AXIOM_Options_Analyst_V3_Master_Prompt.pdf`](docs/AXIOM_Options_Analyst_V3_Master_Prompt.pdf),
 summarized in [`MASTER_SPECIFICATION.md`](MASTER_SPECIFICATION.md).
 
-## Status: Phase 1 (Foundation) built, awaiting owner sign-off
+## Status
 
 | Phase | What | Status |
 |---|---|---|
-| 1 Foundation | calculation engine, options calculator, paper-only safety, data providers + quality checks, Risk Manager, paper accounting, events, basic regime, minimal dashboard | **Built, 69 tests passing** |
-| 2 Strategy Lab | Inventor, Backtester, Skeptic, Refiner, Librarian, registry, walk-forward, holdout, scorecard, Setup Scanner | Not started (needs your OK + a historical data choice) |
-| 3 Intelligence | News/Flow scouts, Editor briefing, Sentiment, Why Explainer | Not started |
+| 1 Foundation | calculation engine, options calculator, paper-only safety, data + quality checks, Risk Manager, paper accounting, events, basic regime, dashboard | Built |
+| 2 Strategy Lab | Inventor, Backtester, Skeptic, Refiner, Librarian ledger, registry, walk-forward, holdout lock, scorecard, paper probation, approval, Setup Scanner, chain recorder | **Built, 97 tests passing**, free data only |
+| 3 Intelligence | News/Flow scouts, Editor briefing, Sentiment, Why Explainer (LLM) | Not started (free sources only) |
 | 4 Advanced | health monitor, weekly review, portfolio research, agent control | Not started |
 
 See [`ROADMAP.md`](ROADMAP.md) and [`BLOCKERS.md`](BLOCKERS.md).
 
-## Run it (5 minutes)
+## Run it
 
 You need Python 3.11+.
 
@@ -39,31 +39,62 @@ uvicorn options_analyst.api:app --reload
 
 Open http://127.0.0.1:8000.
 
-Without a data key it runs on **SYNTHETIC test data**, and a yellow banner says
-so on every page. To use real (15-minute delayed) market data, get a free
-Tradier **sandbox** token (https://developer.tradier.com/user/sign_up), then:
+### Data (all free)
+
+- **Yahoo Finance** (default, no signup) via the `yfinance` library: stock
+  history and current option chains. Unofficial, personal use only, and it can
+  break without notice; the dashboard says "data unavailable" when it does.
+- **FRED** (free): VIX and related volatility indexes for the model.
+- **Tradier sandbox** (optional, free token): set `TRADIER_SANDBOX_TOKEN` in `.env`.
+- Without any source, the app runs on clearly labelled **SYNTHETIC** test data.
+
+`cp .env.example .env` to change settings. `.env` is git-ignored; never commit keys.
+
+## How the Strategy Lab works (plain English)
+
+1. **Ideas** (Inventor): five classic swing hypotheses (trend breakouts,
+   pullbacks in uptrends, breakdowns, rally fades), each with its reasoning and
+   the settings it is allowed to try, written down *before* testing.
+2. **Practice period** 2018–2022: every allowed setting is tested and counted.
+   More settings tried = higher bar to pass later (so lucky flukes are penalised).
+3. **Walk-forward**: settings chosen using only earlier years, then tested on the next year.
+4. **Overfitting check**: measures how often the "best" setting was just lucky.
+5. **Refiner**: up to 3 small, documented tweaks, using the practice period only.
+6. **Exam** on unseen data (2023 to mid-2024): must beat costs, survive doubled
+   trading costs, beat random entries, and pass the deflated Sharpe and bootstrap tests.
+7. **Your holdout authorization**: one final unseen test (mid-2024 onward), usable once per idea.
+8. **Paper probation** on real live prices: at least 8 weeks and 15+ trades (target 30).
+9. **Your approval**. Only then can the Setup Scanner show its trade ideas.
+
+Every step is written permanently to the **Winners / Losers** ledger. Failed ideas
+are never deleted, and renaming a failed rule does not let it back in.
+
+**Important:** past option prices are **estimated** with the pricing model
+(free route 1), because real historical option data costs money. Estimates
+can't show real skew or real fills, so a pass in steps 2–7 is provisional.
+Steps 8 and 9 use real prices. The nightly recorder (route 2) builds real
+option history over time so the estimates can be checked and replaced.
+
+## Daily routine (automate it)
+
+Run these on weekdays after 4:30pm New York time:
 
 ```bash
-cp .env.example .env      # then paste your token into .env
+python -m options_analyst.cli record      # save today's option chains (free history)
+python -m options_analyst.cli probation   # paper-trade strategies in probation
 ```
 
-`.env` is git-ignored; never commit keys.
+macOS/Linux, `crontab -e`:
+```
+45 16 * * 1-5 cd /path/to/options-analyst && .venv/bin/python -m options_analyst.cli record && .venv/bin/python -m options_analyst.cli probation
+```
+Windows: Task Scheduler → Create Basic Task → daily 4:45pm → program
+`C:\path\to\options-analyst\.venv\Scripts\python.exe`, arguments
+`-m options_analyst.cli record`, start in the project folder (add a second task for `probation`).
 
-## What you can do in Phase 1
-
-- **Options Calculator**: build long calls/puts and the four vertical spreads,
-  see cost, max profit, max loss, breakevens, Greeks, the payoff chart, and
-  modelled P/L at 2, 4 and 8 weeks with IV ±5 points. The Risk Manager
-  approves or vetoes it and sizes it to your risk budget.
-- **Watchlist**: the 12-ticker research universe with price, 1d/5d change,
-  20-day realized volatility, trend, and events inside an 8-week window.
-- **Command Center**: market regime (rule-based, not yet validated), upcoming
-  FOMC and CPI dates (from the Fed and BLS websites), safety status.
-- **Paper Portfolios**: three separate pretend-money accounts (Laboratory,
-  Probation, Approved). Fills use the real bid/ask plus slippage and fees.
-- **Trade Ideas** honestly shows **NO QUALIFYING SETUPS** until a strategy
-  survives the Phase 2 validation pipeline and you approve it.
-- **Audit**: an append-only log of every paper action, veto and blocked request.
+Other commands: `lab` (run the Strategy Lab), `ledger`, `scan`,
+`holdout --version N --i-am-the-owner`, `request-approval --version N`,
+`approve|reject --version N --note "..." --i-am-the-owner`. All are also buttons on the dashboard.
 
 ## Glossary for beginners
 
@@ -72,5 +103,7 @@ cp .env.example .env      # then paste your token into .env
 - **Credit spread**: sell one option and buy a further-out one; you receive cash up front and your loss is capped.
 - **Breakeven**: the stock price at expiry where the trade neither makes nor loses money.
 - **IV (implied volatility)**: how much movement the option price is "expecting"; high IV makes options expensive.
-- **Greeks**: delta (sensitivity to stock price), theta (daily time decay), vega (sensitivity to IV), gamma (how fast delta changes).
+- **Greeks**: delta (sensitivity to stock price), theta (daily time decay), vega (sensitivity to IV).
+- **Expectancy (R)**: average profit per trade measured in units of the amount risked. +0.10 R means 10 cents per dollar risked.
 - **Out-of-sample**: data a strategy was not built on. Passing on it is the main defence against fooling ourselves.
+- **Deflated Sharpe**: a Sharpe ratio adjusted for how many variations were tried; trying 100 ideas makes one look good by luck.

@@ -36,3 +36,31 @@ dividends are not yet modelled. All model outputs are labelled THEORETICAL.
 ## D6. Max loss excludes fees
 "Contractual max loss" follows the spec's definition (premium/width based).
 Fees are tracked separately in paper accounting.
+
+## D7. Modeled option prices instead of paid historical chains (Phase 2)
+Owner chose free data (2026-12-05). Backtests price options with
+Black-Scholes using an IV estimate (FRED volatility index for SPY/QQQ/IWM/DIA,
+otherwise max(HV20, HV60) x 1.10), a simple put skew, and a bid/ask model
+(ETFs: 0.5% half-spread, min $0.01; stocks: 1.5%, min $0.025; $0.65/contract).
+Consequences, enforced in code: results are labelled MODELED_ESTIMATE; a pass is
+provisional; approval requires paper probation on real prices. A test confirms
+the simulator has no positive bias on random walks with fair prices.
+
+## D8. Yahoo Finance as default provider
+Owner's choice (free, no signup). Unofficial and personal-use only. `yfinance`
+handles Yahoo's cookie handshake itself, so its traffic does not pass through
+`SafeClient`; Yahoo has no trading capability, and the no-order-code test still
+guards the repository. Tradier sandbox remains available.
+
+## D9. Provisional scorecard
+`data_seed/scorecard.json` values were set by Claude as a conservative start
+and are marked PROVISIONAL until the owner sets them (spec: owner sets the scorecard).
+Scorecards are versioned; changing thresholds never re-approves past results.
+
+## D10. Inventor is a curated hypothesis library for now
+Five literature-backed hypotheses with pre-registered parameter grids.
+AI-generated hypotheses come later and will be registered the same way.
+
+## D11. Same-day signal vs entry timing
+Backtests act on the close AFTER the signal day. Live probation reads the
+signal from the last completed session and enters at current quotes.

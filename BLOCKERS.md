@@ -2,16 +2,17 @@
 
 | # | Item | Needed for | Status |
 |---|---|---|---|
-| B1 | **Tradier sandbox token** (free) to replace synthetic data with real delayed data. Put it in `.env`, never in chat or git. | Phase 1 live-data verification | Waiting on owner |
-| B2 | **Historical options data provider** for 2018-present chains with bid/ask (ThetaData vs Massive/Polygon). Both cost money; nothing will be bought without approval. | Phase 2 backtests | Decision needed |
-| B3 | **Scorecard thresholds**: minimum return, max drawdown, win rate, profit factor, paper duration. | Phase 2 approval gate | Owner to set |
-| B4 | **Earnings dates source** (Tradier corporate calendar or other). Until then tickers show "earnings UNKNOWN". | Events calendar | Open |
-| B5 | **VIX / term structure data** for the regime detector (FRED is free). | Regime | Open |
-| B6 | **Quiver Quant API plan** for insider/congress/dark-pool data. | Phase 3 Flow Scout | Open |
-| B7 | Owner sign-off on Phase 1 acceptance before Phase 2 starts (spec §31). | Phase 2 | Waiting on owner |
+| B1 | **First live run on your computer** to verify Yahoo Finance and FRED downloads (the build environment blocks those sites, so they are tested offline only). | Real data | Waiting on owner |
+| B2 | Paid historical options data (ThetaData / Massive). | Exact backtests | **Declined for now** (owner, 2026-12-05). Using modeled prices + nightly recorder + paper probation instead. |
+| B3 | **Scorecard thresholds** in `data_seed/scorecard.json` (min profit factor, max drawdown, probation length...). Current values are provisional. | Approval gate | Owner to review |
+| B4 | Earnings dates source (free). Until then tickers show "earnings UNKNOWN". | Events | Open |
+| B5 | **Webull API** (owner plans to connect). Webull keys belong to a real brokerage account; the spec forbids storing live-trading credentials. Use market-data/read-only permissions only; adapter will be allowlisted to market-data endpoints. | Optional data source | Owner to obtain key; decision if only trade-capable keys exist |
+| B6 | Schedule the daily `record` + `probation` commands (README "Daily routine"). | Free history, probation | Owner |
+| B7 | Owner sign-off on Phase 2 before Phase 3 (spec §31). | Phase 3 | Waiting on owner |
 
 ## Live-integration verification status
 
-- Tradier sandbox adapter: written against Tradier's documented response
-  format and tested with mocked responses. **Not yet verified against the live
-  sandbox** (no token yet). Do not treat as verified until B1 is done.
+- Yahoo Finance adapter: offline tests with a fake yfinance; **not yet verified live**.
+- FRED CSV: format verified by fetching VIXCLS on 2026-12-05; downloader tested offline.
+- Stooq fallback: not verified (may require a key); used only if Yahoo fails.
+- Tradier sandbox adapter: mocked tests only; no token.

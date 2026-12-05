@@ -139,7 +139,8 @@ class PaperPortfolio:
         return val
 
     # ---- trading (simulated) -------------------------------------------
-    def open(self, legs: list[tuple[OptionQuote, int]], sector: str, today: date) -> tuple[str, RiskDecision]:
+    def open(self, legs: list[tuple[OptionQuote, int]], sector: str, today: date,
+             tags: dict | None = None) -> tuple[str, RiskDecision]:
         """Open a multi-leg paper position. ``legs`` = [(quote, signed qty)].
         Runs the Risk Manager first; a veto raises RiskVeto and nothing is recorded."""
         if not legs:
@@ -170,12 +171,39 @@ class PaperPortfolio:
                 portfolio=self.category, action="OPEN", position_id=pid, instrument=q.occ_symbol,
                 underlying=underlying, quantity=n, price=p, fees=abs(n) * self.fills.fee_per_contract,
                 cash_delta=-(n * p * 100) - abs(n) * self.fills.fee_per_contract,
-                meta={"kind": q.kind, "strike": q.strike, "expiry": q.expiry.isoformat(), "sector": sector,
+                meta={**(tags or {}), "kind": q.kind, "strike": q.strike, "expiry": q.expiry.isoformat(), "sector": sector,
                       "quote_bid": q.bid, "quote_ask": q.ask, "quote_as_of": q.provenance.as_of.isoformat(),
                       "data_label": q.provenance.label, "position_max_loss": decision.max_loss},
             )
         audit("paper.open", {"portfolio": self.category, "position_id": pid, "max_loss": decision.max_loss})
         return pid, decision
+
+    def position_tags(self, position_id: str) -> dict:
+        for tx in self.store.transactions(self.category):
+            if tx["action"] == "OPEN" and tx["position_id"] == position_id:
+                return tx.get("meta") or {}
+        return {}
+
+    def closed_positions(self) -> list[dict]:
+        """One row per fully closed position: tags, open/close dates, P/L incl. fees."""
+        txs = self.store.transactions(self.category)
+        by: dict[str, list[dict]] = {}
+        for tx in txs:
+            if tx["position_id"]:
+                by.setdefault(tx["position_id"], []).append(tx)
+        st = self.state()
+        out = []
+        for pid, rows in by.items():
+            if pid in st.holdings:
+                continue
+            opens = [r for r in rows if r["action"] == "OPEN"]
+            closes = [r for r in rows if r["action"] in ("CLOSE", "EXPIRE")]
+            if not opens or not closes:
+                continue
+            out.append({"position_id": pid, "tags": opens[0].get("meta") or {}, "opened": opens[0]["ts"],
+                        "closed": max(r["ts"] for r in closes), "pnl": sum(r["cash_delta"] for r in rows),
+                        "max_loss": (opens[0].get("meta") or {}).get("position_max_loss")})
+        return out
 
     def close(self, position_id: str, quotes: dict[str, OptionQuote]) -> float:
         st = self.state()

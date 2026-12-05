@@ -31,6 +31,8 @@ class BlockedRequest(PermissionError):
 # host -> allowed path prefixes (read-only market data only)
 ALLOWED: dict[str, tuple[str, ...]] = {
     "sandbox.tradier.com": ("/v1/markets/",),
+    "fred.stlouisfed.org": ("/graph/fredgraph.csv",),   # free macro series (VIX, rates)
+    "stooq.com": ("/q/d/l/",),                          # free daily stock history CSV (fallback)
 }
 
 # Defence in depth: even on an allowed host these fragments are always blocked.

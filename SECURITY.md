@@ -17,6 +17,15 @@ Real-money execution is blocked at several independent layers:
 5. **Append-only records.** Paper transactions, snapshots and the audit log
    have no update/delete code paths.
 
+6. **Owner-only decisions.** Opening the protected holdout and approving or
+   rejecting strategies require the owner role (typed confirmation in the
+   local dashboard, or `--i-am-the-owner` on the CLI). The dashboard has no
+   login because it runs only on your own computer; do not expose port 8000
+   to the internet.
+7. **Yahoo Finance exception.** `yfinance` makes its own read-only requests to
+   Yahoo (a data-only service with no trading). All other providers go
+   through `SafeClient`.
+
 ## Secrets
 - Keys live only in `.env` (git-ignored) or environment variables.
 - Never paste keys into chat, issues or commits.
