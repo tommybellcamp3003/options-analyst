@@ -8,7 +8,10 @@
 | B4 | Earnings dates source (free). Until then tickers show "earnings UNKNOWN". | Events | Open |
 | B5 | **Webull API** (owner plans to connect). Webull keys belong to a real brokerage account; the spec forbids storing live-trading credentials. Use market-data/read-only permissions only; adapter will be allowlisted to market-data endpoints. | Optional data source | Owner to obtain key; decision if only trade-capable keys exist |
 | B6 | Schedule the daily `record` + `probation` commands (README "Daily routine"). | Free history, probation | Owner |
-| B7 | Owner sign-off on Phase 2 before Phase 3 (spec §31). | Phase 3 | Waiting on owner |
+| B7 | Owner sign-off on Phase 2 before Phase 3 (spec §31). | Phase 3 | Owner said "start phase 3" (2026-12-06) |
+| B8 | SEC EDGAR needs a contact in the User-Agent. Set `OA_SEC_USER_AGENT` in `.env` to enable filings and the SEC press feed. | Company filings | Owner (optional) |
+| B9 | Schedule daily `news` + `briefing` so sentiment/flow readings accumulate for testing. | Phase 3 research | Owner |
+| B10 | Owner sign-off on Phase 3 before Phase 4. | Phase 4 | Waiting on owner |
 
 ## Live-integration verification status
 
@@ -16,3 +19,5 @@
 - FRED CSV: format verified by fetching VIXCLS on 2026-12-05; downloader tested offline.
 - Stooq fallback: not verified (may require a key); used only if Yahoo fails.
 - Tradier sandbox adapter: mocked tests only; no token.
+- Fed press RSS and StockTwits JSON formats: verified 2026-12-06 by fetching public pages; collectors tested offline.
+- BLS, SEC, CNBC, NYT, WSJ RSS and Yahoo `Ticker.news`: parsers accept standard RSS/Atom and both yfinance news shapes; **not yet verified live** (blocked in the build environment).

@@ -80,6 +80,10 @@ class YahooProvider(MarketDataProvider):
         return Quote(symbol=symbol, last=last.close, bid=None, ask=None, prev_close=prev, volume=last.volume,
                      provenance=self._prov(datetime.combine(last.day, NY_CLOSE, tzinfo=timezone.utc)))
 
+    def news(self, symbol: str) -> list:
+        """Raw yfinance headline list (shape varies by yfinance version; see intel.news.parse_yahoo_news)."""
+        return list(getattr(self._t(symbol), "news", None) or [])
+
     def expirations(self, symbol: str) -> list[date]:
         return [date.fromisoformat(s) for s in (self._t(symbol).options or [])]
 

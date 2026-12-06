@@ -33,6 +33,15 @@ ALLOWED: dict[str, tuple[str, ...]] = {
     "sandbox.tradier.com": ("/v1/markets/",),
     "fred.stlouisfed.org": ("/graph/fredgraph.csv",),   # free macro series (VIX, rates)
     "stooq.com": ("/q/d/l/",),                          # free daily stock history CSV (fallback)
+    # Phase 3 free intelligence sources (read-only public feeds)
+    "www.federalreserve.gov": ("/feeds/",),
+    "www.bls.gov": ("/feed/",),
+    "www.sec.gov": ("/files/company_tickers.json", "/news/pressreleases.rss"),
+    "data.sec.gov": ("/submissions/",),
+    "api.stocktwits.com": ("/api/2/streams/symbol/",),
+    "www.cnbc.com": ("/id/",),
+    "rss.nytimes.com": ("/services/xml/rss/",),
+    "feeds.a.dj.com": ("/rss/",),
 }
 
 # Defence in depth: even on an allowed host these fragments are always blocked.

@@ -64,3 +64,27 @@ AI-generated hypotheses come later and will be registered the same way.
 ## D11. Same-day signal vs entry timing
 Backtests act on the close AFTER the signal day. Live probation reads the
 signal from the last completed session and enters at current quotes.
+
+## D12. Intelligence readings are descriptive only (Phase 3)
+Sentiment, flow and news tone are archived point-in-time and shown on the
+dashboard, but no strategy, scanner or risk rule reads them. They can only
+gain influence by being written into a strategy hypothesis and passing the
+Strategy Lab gates (governing principle: supporting inputs must prove
+out-of-sample value).
+
+## D13. No LLM in the briefing (Phase 3)
+The spec allows an LLM Why Explainer. The briefing and explainer are instead
+assembled by fixed rules from collected data, every line tagged FACT,
+REPORTED or READING. This keeps numbers reproducible and avoids invented
+causes. An LLM summary can be layered on later as clearly labelled commentary.
+
+## D14. Transparent lexicon instead of a black-box sentiment model
+Headline tone uses a small visible word list (Loughran-McDonald spirit) with
+simple negation, so each score can be traced to its words. Social sentiment
+uses only messages users tagged themselves; untagged messages are not guessed.
+A score needs at least 3 samples; otherwise it is INSUFFICIENT DATA.
+
+## D15. Flow without trade direction
+Free chains give volume and open interest but not buyer/seller side, so
+"unusual" means only volume >= 500 and > 1.5x open interest. The app states
+that intent cannot be inferred.

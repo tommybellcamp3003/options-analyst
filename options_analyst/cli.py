@@ -8,6 +8,9 @@
   approve --version N --note "..."   /   reject --version N --note "..."
   scan                   Setup Scanner (approved strategies only)
   ledger                 print the WINNERS / LOSERS ledger
+  news                   collect free news, filings and headlines into the archive
+  briefing [--no-flow]   build and save the morning briefing (prints Markdown)
+  features               check archived sentiment/flow readings against later returns
 """
 from __future__ import annotations
 
@@ -55,6 +58,11 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--i-am-the-owner", action="store_true")
     sub.add_parser("scan")
     sub.add_parser("ledger")
+    sub.add_parser("news")
+    br = sub.add_parser("briefing")
+    br.add_argument("--no-flow", action="store_true")
+    br.add_argument("--no-sentiment", action="store_true")
+    sub.add_parser("features")
     a = ap.parse_args(argv)
     s, store, provider, reg = _ctx()
 
@@ -89,6 +97,17 @@ def main(argv: list[str] | None = None) -> int:
         _print(LiveDesk(reg, provider, store).scan())
     elif a.cmd == "ledger":
         _print(reg.winners_losers())
+    elif a.cmd in ("news", "briefing", "features"):
+        from .events import EventCalendar
+        from .intel.desk import IntelDesk
+
+        desk = IntelDesk(s, store, provider, EventCalendar(), scan_fn=lambda: LiveDesk(reg, provider, store).scan())
+        if a.cmd == "news":
+            _print(desk.news.collect())
+        elif a.cmd == "briefing":
+            print(desk.editor.build(include_flow=not a.no_flow, include_sentiment=not a.no_sentiment)["markdown"])
+        else:
+            _print(desk.evaluate_all())
     return 0
 
 

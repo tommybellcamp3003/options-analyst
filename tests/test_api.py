@@ -69,3 +69,32 @@ def test_market_views(client):
     assert client.get("/").status_code == 200
     events = [a["event"] for a in client.get("/api/audit").json()]
     assert "paper.open" in events and "paper.vetoed" in events
+
+
+def test_intel_endpoints_offline(client, monkeypatch, tmp_path):
+    import httpx
+
+    from options_analyst import api
+    from options_analyst.intel.desk import IntelDesk
+    from options_analyst.safety import SafeClient
+
+    c = api.ctx()
+    fake = SafeClient(transport=httpx.MockTransport(lambda r: httpx.Response(503)))
+    desk = IntelDesk(c["settings"], c["store"], c["provider"], c["calendar"], client=fake,
+                     scan_fn=lambda: {"ideas": "NO QUALIFYING SETUPS", "experimental": []})
+    desk.editor.out_dir = tmp_path / "b"
+    desk.flow.rec_root = tmp_path
+    monkeypatch.setattr(api, "intel", lambda: desk)
+    rep = client.post("/api/intel/news/collect").json()
+    assert rep["new_items"] == 0 and all(s["error"] for s in rep["sources"])
+    assert client.get("/api/intel/news").json() == []
+    assert client.get("/api/intel/sentiment/SPY").json()["band"] == "INSUFFICIENT DATA"
+    assert "intent_note" in client.get("/api/intel/flow/SPY").json()
+    b = client.post("/api/intel/briefing?include_flow=false").json()
+    assert "Morning briefing" in b["markdown"]
+    assert client.get(f"/api/intel/briefings/{b['id']}").json()["markdown"] == b["markdown"]
+    assert client.get("/api/intel/briefings").json()[0]["id"] == b["id"]
+    feats = client.get("/api/intel/features").json()["results"]
+    assert {f["verdict"] for f in feats} == {"INSUFFICIENT DATA"}
+    assert client.get("/api/intel/why/SPY").json()["caveat"]
+    assert client.get("/api/status").json()["phase"] == 3
