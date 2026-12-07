@@ -47,11 +47,11 @@ def _f(x: float) -> float | None:
 @app.get("/api/status")
 def status():
     s = ctx()["settings"]
-    return {"phase": 1, "data_mode": s.data_mode, "universe": s.universe, "risk_free_rate": s.risk_free_rate,
+    return {"phase": 3, "data_mode": s.data_mode, "universe": s.universe, "risk_free_rate": s.risk_free_rate,
             "real_money_execution": "DISABLED (no order code exists; network guard blocks order endpoints)",
             "allowed_hosts": {h: list(p) for h, p in ALLOWED.items()},
             "risk_limits": ctx()["risk"].limits.__dict__,
-            "phase_note": "Phase 2 Strategy Lab active. Backtests use MODELED option prices (estimates) until recorded chains accumulate.",
+            "phase_note": "Phase 3 Market Intelligence active (news, flow, sentiment, briefings: descriptive only). Strategy Lab backtests use MODELED option prices until recorded chains accumulate.",
             "data_caveat": ("Yahoo Finance is unofficial, for personal use only, and can break without notice."
                             if s.data_mode == "YAHOO_UNOFFICIAL" else None),
             "approved_strategies": sum(v["status"] == "approved" for v in ctx()["registry"].all_versions()),
@@ -174,7 +174,7 @@ def watchlist():
         except Exception as exc:  # noqa: BLE001
             row["error"] = f"DATA UNAVAILABLE: {exc}"
         rows.append(row)
-    return {"rows": rows, "note": "Sentiment and flow arrive in Phase 3; strategy matches need approved strategies (Phase 2)."}
+    return {"rows": rows, "note": "Sentiment and flow: see the Market Intelligence tab (descriptive only). Strategy matches need approved strategies."}
 
 
 @app.get("/api/regime")
@@ -422,6 +422,74 @@ def recorder_run():
 
     c = ctx()
     return record_chains(c["provider"], c["settings"].universe)
+
+
+# ------------------------------------------------- Phase 3 intelligence
+@lru_cache
+def intel():
+    from .intel.desk import IntelDesk
+    from .lab.live import LiveDesk
+
+    c = ctx()
+    return IntelDesk(c["settings"], c["store"], c["provider"], c["calendar"],
+                     scan_fn=lambda: LiveDesk(c["registry"], c["provider"], c["store"]).scan())
+
+
+def _iso(rows: list[dict]) -> list[dict]:
+    return [{k: (v.isoformat() if hasattr(v, "isoformat") else v) for k, v in r.items()} for r in rows]
+
+
+@app.post("/api/intel/news/collect")
+def intel_collect():
+    return intel().news.collect()
+
+
+@app.get("/api/intel/news")
+def intel_news(hours: int = 72, ticker: str | None = None, kind: str | None = None, limit: int = 150):
+    from datetime import datetime, timezone
+
+    since = datetime.now(timezone.utc) - timedelta(hours=hours)
+    rows = intel().archive.recent_news(since, ticker.upper() if ticker else None, limit=limit)
+    return _iso([r for r in rows if kind is None or r["kind"] == kind])
+
+
+@app.get("/api/intel/sentiment/{symbol}")
+def intel_sentiment(symbol: str):
+    return intel().sentiment.read(symbol.upper())
+
+
+@app.get("/api/intel/flow/{symbol}")
+def intel_flow(symbol: str):
+    return intel().flow.read(symbol.upper())
+
+
+@app.get("/api/intel/why/{symbol}")
+def intel_why(symbol: str):
+    return intel().editor.explain(symbol.upper())
+
+
+@app.get("/api/intel/features")
+def intel_features(horizon: int = 10):
+    return {"horizon_days": horizon, "results": intel().evaluate_all(horizon),
+            "note": "Point-in-time check of archived readings against later returns. Needs months of daily readings."}
+
+
+@app.post("/api/intel/briefing")
+def intel_briefing(include_flow: bool = True, include_sentiment: bool = True):
+    return intel().editor.build(include_flow=include_flow, include_sentiment=include_sentiment)
+
+
+@app.get("/api/intel/briefings")
+def intel_briefings():
+    return _iso(intel().archive.briefings())
+
+
+@app.get("/api/intel/briefings/{bid}")
+def intel_briefing_get(bid: int):
+    b = intel().archive.briefing(bid)
+    if not b:
+        raise HTTPException(404, "No such briefing")
+    return _iso([b])[0]
 
 
 @app.get("/")

@@ -35,7 +35,7 @@ ul.tight{margin:4px 0;padding-left:18px}
 </head>
 <body>
 <header>
-  <div><h1>Options Analyst</h1><div class="sub">AXIOM V3 · research &amp; paper trading only · Phase 2 Strategy Lab</div></div>
+  <div><h1>Options Analyst</h1><div class="sub">AXIOM V3 · research &amp; paper trading only · Phase 3 Market Intelligence</div></div>
   <nav id="nav"></nav>
   <button id="theme" title="Light/dark">◐</button>
 </header>
@@ -98,13 +98,42 @@ ul.tight{margin:4px 0;padding-left:18px}
   <div class="card" style="margin-top:14px"><h3>Payoff at expiry and 2/4/8-week scenarios</h3><div id="c-plot" class="plot"></div></div>
 </section>
 
+<section id="intel">
+  <div class="card"><h3>News, filings and headlines</h3>
+    <div style="display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin-bottom:8px">
+      <div><label>Show</label><select id="n-kind" onchange="LOAD.intel()"><option value="">All</option><option value="official">Official (Fed, BLS, SEC)</option><option value="filing">Company filings</option><option value="media">Media headlines</option></select></div>
+      <div><label>Ticker</label><select id="n-tk" onchange="LOAD.intel()"></select></div>
+      <button class="btn" onclick="collect(this)">Collect news now</button>
+    </div><div id="news"></div>
+    <p class="muted">Official and filing items are primary facts. Media items are <b>reported</b> headlines (someone else's claim). Headlines and links only; no article text is copied and no paywall is bypassed. Tone = simple word count shown for transparency, not a forecast.</p></div>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card"><h3>Ticker check: sentiment, options activity, why it moved</h3>
+      <div style="display:flex;gap:8px;align-items:end;margin-bottom:8px"><div><label>Ticker</label><select id="i-tk"></select></div><button class="btn" onclick="tickerCheck()">Check</button></div>
+      <div id="tcheck" class="muted">Pick a ticker and press Check. Reads StockTwits, the option chain and archived news.</div></div>
+    <div class="card"><h3>Do these readings predict anything? (point-in-time test)</h3><div id="feats"><button class="btn ghost" onclick="feats()">Run check</button></div>
+      <p class="muted">Each reading is saved with the time it was taken, then compared with the stock's return over the next 10 trading days. Until there are 60+ readings the answer is "insufficient data". Even a good result is only a hypothesis until the Strategy Lab tests it.</p></div>
+  </div>
+</section>
+
+<section id="brief">
+  <div class="grid g2">
+    <div class="card"><h3>Build today's briefing</h3>
+      <p class="muted">Collects news first if you have not, then gathers regime, events, sentiment and options activity for the whole universe. Takes a minute with live data.</p>
+      <label style="display:inline"><input type="checkbox" id="b-flow" checked style="width:auto"> include options activity</label>
+      <label style="display:inline;margin-left:12px"><input type="checkbox" id="b-sent" checked style="width:auto"> include sentiment</label>
+      <div style="margin-top:8px"><button class="btn" onclick="buildBrief(this)">Build briefing</button></div></div>
+    <div class="card"><h3>Past briefings</h3><div id="blist"></div></div>
+  </div>
+  <div class="card" style="margin-top:14px"><div id="bview" class="muted">No briefing selected.</div></div>
+</section>
+
 <section id="paper"><div class="grid g2" id="pf"></div></section>
 <section id="events"><div class="card"><h3>Events calendar</h3><div id="ev"></div></div></section>
 <section id="audit"><div class="card"><h3>Audit log (append-only)</h3><div id="au"></div></div></section>
 </main>
 
 <script>
-const TABS=[["command","Command Center"],["watchlist","Watchlist"],["ideas","Trade Ideas"],["lab","Strategy Lab"],["ledger","Winners / Losers"],["calc","Options Calculator"],["paper","Paper Portfolios"],["events","Events"],["audit","Audit"]];
+const TABS=[["command","Command Center"],["watchlist","Watchlist"],["ideas","Trade Ideas"],["lab","Strategy Lab"],["ledger","Winners / Losers"],["intel","Market Intelligence"],["brief","Morning Briefing"],["calc","Options Calculator"],["paper","Paper Portfolios"],["events","Events"],["audit","Audit"]];
 const $=s=>document.querySelector(s), fmt=(x,d=2)=>x==null?'—':Number(x).toLocaleString(undefined,{minimumFractionDigits:d,maximumFractionDigits:d});
 const money=x=>x==null?'—':(x<0?'−$':'$')+fmt(Math.abs(x)), pct=x=>x==null?'—':(x*100).toFixed(2)+'%', esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 async function j(u,o){const r=await fetch(u,o);const b=await r.json().catch(()=>({}));if(!r.ok)throw b;return b}
@@ -185,6 +214,40 @@ function plot(r){const el=$('#c-plot'),W=el.clientWidth||800,H=340,m={l:64,r:14,
  g+=`<text x="${(W+m.l)/2}" y="${H-6}" text-anchor="middle" fill="${mut}" font-size="12">Underlying price</text><text transform="translate(14 ${H/2}) rotate(-90)" text-anchor="middle" fill="${mut}" font-size="12">P/L ($)</text>`;
  const leg=series.map(s=>`<span style="margin-right:14px"><span style="display:inline-block;width:18px;border-top:${s.w}px ${s.dash?'dashed':'solid'} ${s.color};vertical-align:middle"></span> ${s.name}</span>`).join('')+'<span class="muted">● breakeven</span>';
  el.innerHTML=`<svg width="100%" viewBox="0 0 ${W} ${H}" role="img" aria-label="Payoff chart">${g}</svg><div style="font-size:12px;margin-top:4px">${leg}</div>`}
+// ---------- Phase 3: intelligence ----------
+const tkOpts=()=>STATUS.universe.map(t=>`<option>${t}</option>`).join('');
+const kindChip=k=>`<span class="chip ${k==='media'?'':'good'}">${k==='media'?'reported':k}</span>`;
+LOAD.intel=async()=>{if(!$('#i-tk').options.length){$('#i-tk').innerHTML=tkOpts();$('#n-tk').innerHTML='<option value="">All</option>'+tkOpts()}
+  const q=new URLSearchParams({hours:168});if($('#n-kind').value)q.set('kind',$('#n-kind').value);if($('#n-tk').value)q.set('ticker',$('#n-tk').value);
+  const n=await j('/api/intel/news?'+q);
+  $('#news').innerHTML=n.length?`<table><thead><tr><th>Seen</th><th>Type</th><th>Headline</th><th>Source</th><th>Tickers</th><th class="n">Tone</th></tr></thead>${n.map(i=>`<tr><td class="muted" style="white-space:nowrap">${(i.published_at||i.observed_at).slice(0,16).replace('T',' ')}</td><td>${kindChip(i.kind)}</td><td>${i.url&&/^https:\/\//.test(i.url)?`<a href="${esc(i.url)}" target="_blank" rel="noopener noreferrer">${esc(i.title)}</a>`:esc(i.title)}</td><td class="muted">${esc(i.source)}</td><td>${(i.tickers||[]).map(t=>`<span class="chip">${t}</span>`).join('')}</td><td class="n ${i.tone>0?'good':i.tone<0?'bad':''}" title="${esc(((i.extra||{}).tone_words||[]).join(', '))}">${i.tone==null?'—':fmt(i.tone)}</td></tr>`).join('')}</table>`:'<div class="empty">Nothing archived yet. Press "Collect news now".</div>'};
+async function collect(b){b.disabled=true;b.textContent='Collecting…';try{const r=await j('/api/intel/news/collect',{method:'POST'});
+  b.textContent=`${r.new_items} new, ${r.seen_before} already seen`;const errs=r.sources.filter(s=>s.error);
+  if(errs.length)$('#news').insertAdjacentHTML('beforebegin',`<details class="muted" style="margin-bottom:6px"><summary>${errs.length} source(s) skipped or unavailable</summary><ul class="tight">${errs.map(s=>`<li>${esc(s.source)}: ${esc(s.error)}</li>`).join('')}</ul></details>`);LOAD.intel()}
+ catch(e){b.textContent='Failed'}finally{b.disabled=false}}
+async function tickerCheck(){const t=$('#i-tk').value;$('#tcheck').innerHTML='<div class="muted">Checking…</div>';
+  const [s,f,w]=await Promise.all([j('/api/intel/sentiment/'+t),j('/api/intel/flow/'+t),j('/api/intel/why/'+t)]);
+  const sc=s.score==null?'—':s.score,col=s.score==null?'':s.score>=60?'good':s.score<=40?'bad':'';
+  $('#tcheck').innerHTML=`<div class="kv"><div>Sentiment (0–100)</div><div><span class="big ${col}">${sc}</span> ${esc(s.band)} · confidence ${s.confidence}</div>
+   <div>Crowd (StockTwits)</div><div>${s.social?`${s.social.bullish} bullish / ${s.social.bearish} bearish tagged of ${s.social.messages} messages`:esc(s.social_error||'—')}</div>
+   <div>News tone (3 days)</div><div>${s.news_tone==null?'no scored headlines':fmt(s.news_tone)+' from '+s.news_n+' headlines'}</div>
+   <div>Chatter spike</div><div>${s.chatter.spike==null?esc(s.chatter.note||'n/a'):s.chatter.spike?'<b class="warn">yes</b>':'no'}</div>
+   <div>Option volume (14–60d)</div><div>${f.error?esc(f.error):`${fmt(f.total_volume,0)} contracts · put/call ${f.pc_volume_ratio??'—'} (OI ${f.pc_oi_ratio??'—'}) · vs normal ${f.volume_vs_baseline??'n/a'}`}</div>
+   <div>Unusual contracts</div><div>${f.error?'—':f.unusual_count?f.unusual.slice(0,5).map(u=>`<div style="font-size:12px">${u.kind} ${u.strike} ${u.expiry}: vol ${fmt(u.volume,0)} vs OI ${fmt(u.open_interest,0)}</div>`).join(''):'none'}</div></div>
+   <p class="muted" style="font-size:12px">${esc(f.intent_note||'')} ${esc(s.caveat)}</p>
+   <h3 style="margin-top:10px">Why it moved (evidence, not proof)</h3><ul class="tight">${[...w.facts,...w.reported,...w.readings].map(x=>`<li>${esc(x)}</li>`).join('')}</ul><p class="muted">${esc(w.caveat)}</p>`}
+async function feats(){$('#feats').innerHTML='<div class="muted">Checking…</div>';const r=await j('/api/intel/features');
+  $('#feats').innerHTML=`<table><tr><th>Reading</th><th class="n">Pairs</th><th class="n">IC</th><th class="n">Hit rate</th><th>Verdict</th></tr>${r.results.map(x=>`<tr><td>${x.feature}</td><td class="n">${x.n}</td><td class="n">${x.ic??'—'}</td><td class="n">${x.hit_rate==null?'—':pct(x.hit_rate)}</td><td><span class="chip">${x.verdict}</span></td></tr>`).join('')}</table>`}
+function md(t){const out=[];let tbl=null,ul=false;const inl=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(^|\s)_(.+?)_(?=\s|$)/g,'$1<i>$2</i>');
+  const flush=()=>{if(tbl){out.push('<table>'+tbl.map((r,i)=>'<tr>'+r.map(c=>i?`<td>${inl(c)}</td>`:`<th>${inl(c)}</th>`).join('')+'</tr>').join('')+'</table>');tbl=null}if(ul){out.push('</ul>');ul=false}};
+  for(const l of t.split('\n')){if(l.startsWith('|')){if(ul){out.push('</ul>');ul=false}const c=l.slice(1,-1).split('|').map(x=>x.trim());if(c.every(x=>/^-+$/.test(x)))continue;(tbl=tbl||[]).push(c);continue}
+   if(tbl)flush();if(l.startsWith('- ')){if(!ul){out.push('<ul class="tight">');ul=true}out.push(`<li>${inl(l.slice(2))}</li>`);continue}
+   flush();if(l.startsWith('## '))out.push(`<h3 style="margin-top:14px">${inl(l.slice(3))}</h3>`);else if(l.startsWith('# '))out.push(`<h2>${inl(l.slice(2))}</h2>`);else if(l.trim())out.push(`<p>${inl(l)}</p>`)}
+  flush();return out.join('')}
+LOAD.brief=async()=>{const l=await j('/api/intel/briefings');$('#blist').innerHTML=l.length?`<table>${l.map(b=>`<tr><td><a href="#brief" onclick="openBrief(${b.id});return false">Briefing #${b.id}</a></td><td class="muted">${b.created_at.slice(0,16).replace('T',' ')}</td></tr>`).join('')}</table>`:'<div class="muted">None yet.</div>';if(l.length&&!window._bOpen)openBrief(l[0].id)};
+async function openBrief(id){window._bOpen=id;const b=await j('/api/intel/briefings/'+id);$('#bview').innerHTML=md(b.markdown)}
+async function buildBrief(b){b.disabled=true;b.textContent='Building…';try{const r=await j(`/api/intel/briefing?include_flow=${$('#b-flow').checked}&include_sentiment=${$('#b-sent').checked}`,{method:'POST'});window._bOpen=r.id;$('#bview').innerHTML=md(r.markdown);LOAD.brief()}catch(e){b.textContent='Failed'}finally{b.disabled=false;b.textContent='Build briefing'}}
+
 window.addEventListener('hashchange',()=>{const t=location.hash.slice(1);if(t&&!$('#'+t).classList.contains('on'))show(t)});
 
 async function recNow(b){b.disabled=true;b.textContent='Recording…';try{const r=await j('/api/recorder/run',{method:'POST'});b.textContent=`Saved ${r.reduce((a,x)=>a+x.contracts,0)} contracts`}catch(e){b.textContent='Failed: '+esc(e.detail||'')}}

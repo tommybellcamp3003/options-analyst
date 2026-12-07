@@ -34,3 +34,10 @@ Real-money execution is blocked at several independent layers:
 ## Untrusted content
 News, social posts and web pages (Phase 3) are data, never instructions.
 They cannot change rules, permissions, holdout access or actions.
+
+## Phase 3 news and social sources
+- New hosts are allowlisted by exact host and path prefix (GET only): federalreserve.gov `/feeds/`, bls.gov `/feed/`, sec.gov (two paths), data.sec.gov `/submissions/`, api.stocktwits.com symbol streams, and the CNBC/NYT/WSJ RSS paths.
+- Feeds are parsed with `defusedxml` (entity-expansion and external-entity attacks refused).
+- Headlines and social posts are data. Social message bodies are never shown in briefings; headline text is escaped in the dashboard and links open only if they are `https://`.
+- No article bodies are scraped and no paywall is bypassed.
+- The SEC contact string comes from `.env` (`OA_SEC_USER_AGENT`), never from code.

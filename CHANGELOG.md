@@ -20,3 +20,12 @@
 - Paper probation, owner approval flow, Setup Scanner with deterministic Why explanations.
 - Dashboard: Strategy Lab, Winners/Losers, live Trade Ideas, recorder status.
 - 97 tests.
+
+## 0.3.0 - 2026-12-06 - Phase 3 Market Intelligence (free sources)
+- News Scout: Fed/BLS/SEC RSS, CNBC/NYT/WSJ headline RSS, Yahoo ticker news, SEC EDGAR filings; deduped, labelled official/filing/reported, point-in-time archive.
+- Flow Scout: option volume, put/call ratios, unusual volume vs open interest, recorder-based baseline.
+- Sentiment Gauge 0-100 (StockTwits tags + transparent headline lexicon) with confidence and chatter spikes.
+- Append-only feature archive and forward-return check (IC, hit rate, N>=60).
+- Editor morning briefing and Why Explainer (FACT / REPORTED / READING).
+- Dashboard: Market Intelligence and Morning Briefing tabs. CLI: news, briefing, features.
+- 113 tests.

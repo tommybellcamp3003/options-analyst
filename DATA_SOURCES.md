@@ -13,9 +13,10 @@
 | ThetaData or Massive (Polygon) | Historical option chains with bid/ask | **Declined for now by owner** | Paid |
 | Webull OpenAPI | Possible later data source (owner plans to connect) | Not built; read-only key required (B5) | Account + data subscription |
 | FRED | VIXCLS, VXNCLS, RVXCLS, VXDCLS volatility indexes | Built; format verified 2026-12-05 | Free |
-| Quiver Quant | insider, congress, dark pool | Planned (Phase 3) | Plan required |
-| News: Fed, BLS, SEC EDGAR, company releases, public headline feeds | Phase 3 | Planned; owner has no subscriptions, so free sources only, no paywall bypass | Free |
-| X, Reddit, StockTwits | sentiment | Planned (Phase 3) | Varies |
+| Quiver Quant | insider, congress, dark pool | Not built (needs a paid plan; free SEC Form 4 counts used instead) | Plan required |
+| News: Fed, BLS, SEC press RSS (official); SEC EDGAR submissions (filings); CNBC, NYT, WSJ headline RSS and Yahoo ticker news (reported) | headlines + links only | Built (`data_seed/news_feeds.json`); Fed verified 2026-12-06; SEC needs `OA_SEC_USER_AGENT` | Free |
+| StockTwits public symbol stream | self-tagged bullish/bearish share, chatter | Built; format verified 2026-12-06 | Free |
+| X, Reddit | sentiment | Not built (no free API) | Paid |
 
 Every record stores `source`, `label`, `as_of`, `ingested_at` and
 `available_at` so freshness and look-ahead can be checked.

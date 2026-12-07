@@ -18,8 +18,8 @@ summarized in [`MASTER_SPECIFICATION.md`](MASTER_SPECIFICATION.md).
 | Phase | What | Status |
 |---|---|---|
 | 1 Foundation | calculation engine, options calculator, paper-only safety, data + quality checks, Risk Manager, paper accounting, events, basic regime, dashboard | Built |
-| 2 Strategy Lab | Inventor, Backtester, Skeptic, Refiner, Librarian ledger, registry, walk-forward, holdout lock, scorecard, paper probation, approval, Setup Scanner, chain recorder | **Built, 97 tests passing**, free data only |
-| 3 Intelligence | News/Flow scouts, Editor briefing, Sentiment, Why Explainer (LLM) | Not started (free sources only) |
+| 2 Strategy Lab | Inventor, Backtester, Skeptic, Refiner, Librarian ledger, registry, walk-forward, holdout lock, scorecard, paper probation, approval, Setup Scanner, chain recorder | Built, free data only |
+| 3 Intelligence | News Scout, Flow Scout, Sentiment Gauge, Editor morning briefing, Why Explainer, point-in-time feature archive | **Built, 113 tests passing**, free sources only, descriptive (not used by strategies) |
 | 4 Advanced | health monitor, weekly review, portfolio research, agent control | Not started |
 
 See [`ROADMAP.md`](ROADMAP.md) and [`BLOCKERS.md`](BLOCKERS.md).
@@ -82,7 +82,12 @@ Run these on weekdays after 4:30pm New York time:
 ```bash
 python -m options_analyst.cli record      # save today's option chains (free history)
 python -m options_analyst.cli probation   # paper-trade strategies in probation
+python -m options_analyst.cli news        # archive today's news, filings and headlines
+python -m options_analyst.cli briefing    # build and save a briefing (also archives sentiment + flow readings)
 ```
+
+Running `news` and `briefing` every weekday is what builds the point-in-time
+history that later tells us whether sentiment or flow carry any signal.
 
 macOS/Linux, `crontab -e`:
 ```
@@ -92,9 +97,35 @@ Windows: Task Scheduler → Create Basic Task → daily 4:45pm → program
 `C:\path\to\options-analyst\.venv\Scripts\python.exe`, arguments
 `-m options_analyst.cli record`, start in the project folder (add a second task for `probation`).
 
-Other commands: `lab` (run the Strategy Lab), `ledger`, `scan`,
+Other commands: `lab` (run the Strategy Lab), `ledger`, `scan`, `features`,
 `holdout --version N --i-am-the-owner`, `request-approval --version N`,
 `approve|reject --version N --note "..." --i-am-the-owner`. All are also buttons on the dashboard.
+
+## Market Intelligence (Phase 3, plain English)
+
+Two new dashboard tabs:
+
+- **Market Intelligence**: press *Collect news now*. It reads free public feeds
+  (Federal Reserve, Bureau of Labor Statistics, SEC, and headline lists from
+  CNBC, NYT and WSJ), plus Yahoo's per-ticker headlines. Each item is tagged
+  **official** / **filing** (primary facts) or **reported** (a media headline,
+  which can be wrong). Only headlines and links are kept.
+  *Ticker check* shows a 0-100 sentiment gauge (StockTwits bullish/bearish tags
+  plus headline tone), option-volume activity (put/call ratio, unusually large
+  volume vs open interest) and a "why it moved" list that separates facts from
+  reports. Free chains cannot show whether trades were buys or sells, so the
+  app never claims to know what "smart money" intends.
+- **Morning Briefing**: one button builds a dated briefing: regime, events,
+  official releases, filings, headlines, sentiment, options activity, the
+  approved-strategy scanner, and risks. Saved in the database and in `var/briefings/`.
+
+None of these readings change a trade. Every reading is saved with its time so
+that, after a few months, *Do these readings predict anything?* can test them
+against later returns. Until 60+ readings exist it says INSUFFICIENT DATA, and
+even then a good result only becomes a hypothesis for the Strategy Lab.
+
+Optional: to include SEC company filings (insider Form 4s, 8-Ks), add to `.env`
+`OA_SEC_USER_AGENT=Options Analyst your-email@example.com` (the SEC requires a contact).
 
 ## Glossary for beginners
 

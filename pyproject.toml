@@ -15,6 +15,7 @@ dependencies = [
   "scipy>=1.11",
   "sqlalchemy>=2.0",
   "yfinance>=0.2.50",  # unofficial Yahoo Finance data (free, no key)
+  "defusedxml>=0.7",   # safe RSS/XML parsing
 ]
 
 [project.optional-dependencies]

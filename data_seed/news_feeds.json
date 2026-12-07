@@ -1,0 +1,16 @@
+{
+  "note": "Free public feeds only (owner has no subscriptions). 'official' sources publish primary facts; 'media' sources are reported headlines and are labelled as such. Headlines and links only: article text is never scraped and paywalls are never bypassed.",
+  "feeds": [
+    {"name": "Federal Reserve press releases", "url": "https://www.federalreserve.gov/feeds/press_all.xml", "kind": "official", "scope": "macro", "verified_format": "2026-12-06"},
+    {"name": "BLS latest releases", "url": "https://www.bls.gov/feed/bls_latest.rss", "kind": "official", "scope": "macro"},
+    {"name": "SEC press releases", "url": "https://www.sec.gov/news/pressreleases.rss", "kind": "official", "scope": "regulatory", "needs_sec_user_agent": true},
+    {"name": "CNBC Top News", "url": "https://www.cnbc.com/id/100003114/device/rss/rss.html", "kind": "media", "scope": "market"},
+    {"name": "NYT Business", "url": "https://rss.nytimes.com/services/xml/rss/nyt/Business.xml", "kind": "media", "scope": "market"},
+    {"name": "WSJ Markets (headlines)", "url": "https://feeds.a.dj.com/rss/RSSMarketsMain.xml", "kind": "media", "scope": "market"}
+  ],
+  "companies": {
+    "SPY": ["S&P 500", "S&P"], "QQQ": ["Nasdaq"], "IWM": ["Russell 2000", "small caps", "small-cap"], "DIA": ["Dow Jones", "the Dow"],
+    "AAPL": ["Apple"], "MSFT": ["Microsoft"], "NVDA": ["Nvidia"], "AMZN": ["Amazon"], "META": ["Meta Platforms", "Facebook", "Instagram"],
+    "GOOGL": ["Alphabet", "Google"], "TSLA": ["Tesla"], "JPM": ["JPMorgan", "JP Morgan"]
+  }
+}
