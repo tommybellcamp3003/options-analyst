@@ -30,6 +30,14 @@
 - Dashboard: Market Intelligence and Morning Briefing tabs. CLI: news, briefing, features.
 - 113 tests.
 
+## 0.3.1 - 2026-12-08 - Fixes from review
+- Removed the WSJ Markets RSS feed: it has been frozen at 27 Jan 2025, so its old headlines would have shown up as new.
+- News Scout skips feed and Yahoo items published more than 14 days ago (dead feeds can no longer pose as today's news).
+- `/api/regime` returns UNCERTAIN with a DATA UNAVAILABLE note instead of a server error when price data is down, so the Command Center still loads.
+- Yahoo answers are cached for 5 minutes (`OA_YAHOO_CACHE_SECONDS`) and requests are spaced 0.3s apart (`OA_YAHOO_MIN_INTERVAL`). A 12-ticker briefing drops from about 121 Yahoo requests to about 72, and a second briefing or dashboard refresh within 5 minutes makes none.
+- News feeds are requested with a standard browser User-Agent; bls.gov refuses the default python-httpx one. SEC keeps its required contact User-Agent.
+- 123 tests.
+
 ## Unreleased - News digest in the morning briefing
 - Briefing now opens with **Top stories**, **Market moves** (with a "vs usual swing" measure), **What to watch** (FOMC, CPI, jobs, monthly/quarterly options expiration, earnings, each with a plain-English note on what it usually means for option prices), **Worth a look today** (rule-based readings) and **News by ticker**.
 - Two editions: **Today** (last 24h of news, 72h on Mondays; events through the next trading day) and **This week** (last 7 days; next 7 days).

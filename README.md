@@ -107,7 +107,7 @@ Two new dashboard tabs:
 
 - **Market Intelligence**: press *Collect news now*. It reads free public feeds
   (Federal Reserve, Bureau of Labor Statistics, SEC, and headline lists from
-  CNBC, NYT and WSJ), plus Yahoo's per-ticker headlines. Each item is tagged
+  CNBC and NYT), plus Yahoo's per-ticker headlines. Each item is tagged
   **official** / **filing** (primary facts) or **reported** (a media headline,
   which can be wrong). Only headlines and links are kept.
   *Ticker check* shows a 0-100 sentiment gauge (StockTwits bullish/bearish tags

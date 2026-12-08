@@ -5,8 +5,7 @@
     {"name": "BLS latest releases", "url": "https://www.bls.gov/feed/bls_latest.rss", "kind": "official", "scope": "macro"},
     {"name": "SEC press releases", "url": "https://www.sec.gov/news/pressreleases.rss", "kind": "official", "scope": "regulatory", "needs_sec_user_agent": true},
     {"name": "CNBC Top News", "url": "https://www.cnbc.com/id/100003114/device/rss/rss.html", "kind": "media", "scope": "market"},
-    {"name": "NYT Business", "url": "https://rss.nytimes.com/services/xml/rss/nyt/Business.xml", "kind": "media", "scope": "market"},
-    {"name": "WSJ Markets (headlines)", "url": "https://feeds.a.dj.com/rss/RSSMarketsMain.xml", "kind": "media", "scope": "market"}
+    {"name": "NYT Business", "url": "https://rss.nytimes.com/services/xml/rss/nyt/Business.xml", "kind": "media", "scope": "market"}
   ],
   "companies": {
     "SPY": ["S&P 500", "S&P"], "QQQ": ["Nasdaq"], "IWM": ["Russell 2000", "small caps", "small-cap"], "DIA": ["Dow Jones", "the Dow"],

@@ -31,6 +31,13 @@ from .archive import IntelArchive, now
 from .text import norm_key, tag_tickers, tone
 
 SEED = Path(__file__).resolve().parents[2] / "data_seed" / "news_feeds.json"
+# Some public feeds (notably bls.gov) answer "403 Access Denied" to the default
+# python-httpx User-Agent. A standard browser string is accepted. SEC requests
+# keep their own contact User-Agent, which the SEC requires.
+BROWSER_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+              "Chrome/131.0.0.0 Safari/537.36")
+FEED_HEADERS = {"User-Agent": BROWSER_UA, "Accept": "application/rss+xml, application/xml;q=0.9, */*;q=0.8"}
+MAX_ITEM_AGE_DAYS = 14  # feed items published longer ago than this are skipped, not archived
 SEC_FORMS = {"8-K": "material event", "10-Q": "quarterly report", "10-K": "annual report", "4": "insider transaction",
              "S-1": "registration", "SC 13D": "activist stake", "SC 13G": "large passive stake", "DEF 14A": "proxy"}
 
@@ -154,13 +161,21 @@ class NewsScout:
     def __init__(self, archive: IntelArchive, client: SafeClient | None = None, yahoo=None,
                  sec: SecEdgar | None = None, config: dict | None = None, universe: list[str] | None = None):
         self.archive = archive
-        self.client = client or SafeClient()
+        self.client = client or SafeClient(headers=FEED_HEADERS)
         self.yahoo = yahoo
         self.config = config or load_feed_config()
         self.companies: dict[str, list[str]] = self.config["companies"]
         self.universe = universe or list(self.companies)
         ua = os.environ.get("OA_SEC_USER_AGENT")
         self.sec = sec if sec is not None else SecEdgar(ua)
+        # Feeds can go dead and keep serving years-old items; without this they
+        # would be archived as if first seen today and show up in briefings.
+        self.max_age_days: int | None = MAX_ITEM_AGE_DAYS
+
+    def _fresh(self, published_at: datetime | None) -> bool:
+        if self.max_age_days is None or published_at is None:
+            return True
+        return published_at >= now() - timedelta(days=self.max_age_days)
 
     def _store(self, title: str, url: str | None, published_at, source: str, kind: str, scope: str,
                tickers: list[str] | None = None, extra: dict | None = None) -> bool:
@@ -185,7 +200,7 @@ class NewsScout:
                 continue
             try:
                 client = self.sec.client if f.get("needs_sec_user_agent") else self.client
-                items = parse_rss(client.get(f["url"]).text)
+                items = [i for i in parse_rss(client.get(f["url"]).text) if self._fresh(i["published_at"])]
                 self._tally(rep, f["name"], [self._store(i["title"], i["url"], i["published_at"], f["name"], f["kind"],
                                                          f["scope"]) for i in items[:60]])
             except Exception as exc:  # noqa: BLE001
@@ -193,7 +208,7 @@ class NewsScout:
         if self.yahoo is not None:
             for sym in self.universe:
                 try:
-                    items = parse_yahoo_news(self.yahoo.news(sym))
+                    items = [i for i in parse_yahoo_news(self.yahoo.news(sym)) if self._fresh(i["published_at"])]
                     self._tally(rep, f"Yahoo Finance news ({sym})", [
                         self._store(i["title"], i["url"], i["published_at"], f"Yahoo/{i['publisher'] or 'unknown'}",
                                     "media", "company", [sym]) for i in items[:25]])

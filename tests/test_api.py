@@ -71,6 +71,16 @@ def test_market_views(client):
     assert "paper.open" in events and "paper.vetoed" in events
 
 
+def test_regime_survives_data_outage(client, monkeypatch):
+    from options_analyst import api
+
+    def boom(*a, **k):
+        raise RuntimeError("provider down")
+    monkeypatch.setattr(api.ctx()["provider"], "history", boom)
+    r = client.get("/api/regime")
+    assert r.status_code == 200 and r.json()["labels"] == ["UNCERTAIN"] and "DATA UNAVAILABLE" in r.json()["notes"][0]
+
+
 def test_intel_endpoints_offline(client, monkeypatch, tmp_path):
     import httpx
 
