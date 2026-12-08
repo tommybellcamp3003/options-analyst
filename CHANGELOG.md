@@ -29,3 +29,9 @@
 - Editor morning briefing and Why Explainer (FACT / REPORTED / READING).
 - Dashboard: Market Intelligence and Morning Briefing tabs. CLI: news, briefing, features.
 - 113 tests.
+
+## 0.3.1 - 2026-12-08 - Fixes from review
+- Removed the WSJ Markets RSS feed: it has been frozen at 27 Jan 2025, so its old headlines would have shown up as new.
+- News Scout skips feed and Yahoo items published more than 14 days ago (dead feeds can no longer pose as today's news).
+- `/api/regime` returns UNCERTAIN with a DATA UNAVAILABLE note instead of a server error when price data is down, so the Command Center still loads.
+- 115 tests.

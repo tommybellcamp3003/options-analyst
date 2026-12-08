@@ -41,7 +41,6 @@ ALLOWED: dict[str, tuple[str, ...]] = {
     "api.stocktwits.com": ("/api/2/streams/symbol/",),
     "www.cnbc.com": ("/id/",),
     "rss.nytimes.com": ("/services/xml/rss/",),
-    "feeds.a.dj.com": ("/rss/",),
 }
 
 # Defence in depth: even on an allowed host these fragments are always blocked.

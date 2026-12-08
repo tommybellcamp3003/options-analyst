@@ -103,6 +103,7 @@ def test_news_scout_collects_dedupes_and_labels(client, archive):
             return [{"title": f"{sym} upgraded at broker", "link": "https://x.test", "publisher": "Y", "providerPublishTime": 1764864000}]
 
     scout = NewsScout(archive, client=client, yahoo=Yahoo(), universe=["NVDA"])
+    scout.max_age_days = None  # fixtures carry fixed dates; the age filter has its own test
     rep = scout.collect()
     by = {s["source"]: s for s in rep["sources"]}
     assert by["Federal Reserve press releases"]["new"] == 1
@@ -205,6 +206,7 @@ def test_briefing_and_why_explainer(client, archive, tmp_path):
                      scan_fn=lambda: {"ideas": "NO QUALIFYING SETUPS", "experimental": []})
     desk.editor.out_dir = tmp_path / "briefings"
     desk.flow.rec_root = tmp_path
+    desk.news.max_age_days = None  # fixture headlines carry fixed dates
     desk.news.collect()
     b = desk.editor.build()
     md = b["markdown"]
@@ -223,3 +225,19 @@ def test_briefing_and_why_explainer(client, archive, tmp_path):
 def test_sentiment_needs_minimum_samples():
     assert combine(None, 1.0, 1)["score"] is None
     assert combine(None, 1.0, 3)["score"] == 100.0
+
+
+def test_news_scout_skips_stale_feed_items(archive):
+    """A dead feed that keeps serving old items must not look like today's news."""
+    fresh = (datetime.now(timezone.utc) - timedelta(days=1)).strftime("%a, %d %b %Y %H:%M:%S GMT")
+    rss = f"""<?xml version="1.0"?><rss version="2.0"><channel>
+<item><title>Old frozen headline</title><pubDate>Mon, 27 Jan 2025 14:26:00 -0500</pubDate></item>
+<item><title>Fresh headline</title><pubDate>{fresh}</pubDate></item>
+<item><title>Undated headline</title></item></channel></rss>"""
+    cfg = {"feeds": [{"name": "Feed", "url": "https://www.cnbc.com/id/1/device/rss/rss.html", "kind": "media", "scope": "market"}],
+           "companies": {}}
+    c = SafeClient(transport=httpx.MockTransport(lambda req: httpx.Response(200, text=rss)))
+    scout = NewsScout(archive, client=c, config=cfg, universe=[], sec=SecEdgar(None))
+    assert scout.collect()["new_items"] == 2
+    titles = {n["title"] for n in archive.recent_news(datetime.now(timezone.utc) - timedelta(hours=1))}
+    assert titles == {"Fresh headline", "Undated headline"}

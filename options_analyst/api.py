@@ -179,7 +179,11 @@ def watchlist():
 
 @app.get("/api/regime")
 def regime(symbol: str = "SPY"):
-    h = _history(symbol)
+    try:
+        h = _history(symbol)
+    except Exception as exc:  # noqa: BLE001 - a data outage must not break the dashboard
+        return {"symbol": symbol, "as_of": None, "labels": ["UNCERTAIN"], "metrics": {},
+                "notes": [f"DATA UNAVAILABLE: {exc}"], "data_label": "UNAVAILABLE"}
     rg = detect_regime([b.close for b in h.bars], h.bars[-1].day if h.bars else None)
     return {"symbol": symbol, "as_of": rg.as_of, "labels": rg.labels, "metrics": rg.metrics, "notes": rg.notes,
             "data_label": h.provenance.label}

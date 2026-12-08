@@ -20,4 +20,5 @@
 - Stooq fallback: not verified (may require a key); used only if Yahoo fails.
 - Tradier sandbox adapter: mocked tests only; no token.
 - Fed press RSS and StockTwits JSON formats: verified 2026-12-06 by fetching public pages; collectors tested offline.
-- BLS, SEC, CNBC, NYT, WSJ RSS and Yahoo `Ticker.news`: parsers accept standard RSS/Atom and both yfinance news shapes; **not yet verified live** (blocked in the build environment).
+- CNBC RSS verified live 2026-12-08. WSJ RSS (feeds.a.dj.com) found frozen at 27 Jan 2025 and removed.
+- BLS, SEC, NYT RSS and Yahoo `Ticker.news`: parsers accept standard RSS/Atom and both yfinance news shapes; **not yet verified live** (blocked in the build environment).
