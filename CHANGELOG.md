@@ -35,3 +35,8 @@
 - News Scout skips feed and Yahoo items published more than 14 days ago (dead feeds can no longer pose as today's news).
 - `/api/regime` returns UNCERTAIN with a DATA UNAVAILABLE note instead of a server error when price data is down, so the Command Center still loads.
 - 115 tests.
+
+## Unreleased - News digest in the morning briefing
+- Briefing now opens with **Top stories**, **Market moves** (with a "vs usual swing" measure), **What to watch** (FOMC, CPI, jobs, monthly/quarterly options expiration, earnings, each with a plain-English note on what it usually means for option prices), **Worth a look today** (rule-based readings) and **News by ticker**.
+- Two editions: **Today** (last 24h of news, 72h on Mondays; events through the next trading day) and **This week** (last 7 days; next 7 days).
+- Dashboard: Today / This week choice, collects fresh news before building, clickable headline links, Download (.md). API `POST /api/intel/briefing?scope=day|week&collect_news=true`; CLI `briefing --week --collect`.

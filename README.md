@@ -115,9 +115,16 @@ Two new dashboard tabs:
   volume vs open interest) and a "why it moved" list that separates facts from
   reports. Free chains cannot show whether trades were buys or sells, so the
   app never claims to know what "smart money" intends.
-- **Morning Briefing**: one button builds a dated briefing: regime, events,
-  official releases, filings, headlines, sentiment, options activity, the
-  approved-strategy scanner, and risks. Saved in the database and in `var/briefings/`.
+- **Morning Briefing**: pick **Today** or **This week** and press *Build briefing*.
+  It collects fresh news, then opens with the top stories, market moves (and
+  whether each move is unusual for that ticker), **what to watch** (Fed
+  meetings, CPI, jobs, options expiration, earnings, each with a short note on
+  what it usually means for option prices) and anything in your watchlist
+  worth a closer look. Below that: regime, events, official releases, filings,
+  headlines, sentiment, options activity, the approved-strategy scanner, and
+  risks. Saved in the database and in `var/briefings/`; *Download (.md)* saves a copy.
+  From the command line: `python -m options_analyst.cli briefing --collect` (today)
+  or `briefing --week --collect` (the week).
 
 None of these readings change a trade. Every reading is saved with its time so
 that, after a few months, *Do these readings predict anything?* can test them

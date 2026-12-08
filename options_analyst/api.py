@@ -479,8 +479,12 @@ def intel_features(horizon: int = 10):
 
 
 @app.post("/api/intel/briefing")
-def intel_briefing(include_flow: bool = True, include_sentiment: bool = True):
-    return intel().editor.build(include_flow=include_flow, include_sentiment=include_sentiment)
+def intel_briefing(include_flow: bool = True, include_sentiment: bool = True, scope: str = "day",
+                   collect_news: bool = False):
+    if scope not in ("day", "week"):
+        raise HTTPException(422, "scope must be 'day' or 'week'")
+    return intel().editor.build(include_flow=include_flow, include_sentiment=include_sentiment, scope=scope,
+                                collect_news=collect_news)
 
 
 @app.get("/api/intel/briefings")

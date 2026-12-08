@@ -9,7 +9,11 @@
   scan                   Setup Scanner (approved strategies only)
   ledger                 print the WINNERS / LOSERS ledger
   news                   collect free news, filings and headlines into the archive
-  briefing [--no-flow]   build and save the morning briefing (prints Markdown)
+  briefing [--week] [--collect] [--no-flow]
+                         build and save the morning briefing (prints Markdown):
+                         today's top news, market moves and what to watch;
+                         --week covers the past week and the week ahead,
+                         --collect fetches fresh news first
   features               check archived sentiment/flow readings against later returns
 """
 from __future__ import annotations
@@ -62,6 +66,8 @@ def main(argv: list[str] | None = None) -> int:
     br = sub.add_parser("briefing")
     br.add_argument("--no-flow", action="store_true")
     br.add_argument("--no-sentiment", action="store_true")
+    br.add_argument("--week", action="store_true", help="weekly edition: last 7 days of news, next 7 days of events")
+    br.add_argument("--collect", action="store_true", help="collect fresh news before building")
     sub.add_parser("features")
     a = ap.parse_args(argv)
     s, store, provider, reg = _ctx()
@@ -105,7 +111,8 @@ def main(argv: list[str] | None = None) -> int:
         if a.cmd == "news":
             _print(desk.news.collect())
         elif a.cmd == "briefing":
-            print(desk.editor.build(include_flow=not a.no_flow, include_sentiment=not a.no_sentiment)["markdown"])
+            print(desk.editor.build(include_flow=not a.no_flow, include_sentiment=not a.no_sentiment,
+                                   scope="week" if a.week else "day", collect_news=a.collect)["markdown"])
         else:
             _print(desk.evaluate_all())
     return 0
