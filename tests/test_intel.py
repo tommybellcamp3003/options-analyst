@@ -302,3 +302,18 @@ def test_weekly_briefing_has_news_digest(client, archive, tmp_path):
     with pytest.raises(ValueError):
         desk.editor.build(scope="month")
     json.dumps(b["data"], default=str)
+
+
+def test_news_feeds_send_browser_user_agent(archive):
+    """bls.gov rejects the default python-httpx User-Agent."""
+    seen = []
+
+    def h(req):
+        seen.append(req.headers["user-agent"])
+        return httpx.Response(200, text="<rss><channel></channel></rss>")
+    cfg = {"feeds": [{"name": "BLS", "url": "https://www.bls.gov/feed/bls_latest.rss", "kind": "official", "scope": "macro"}],
+           "companies": {}}
+    scout = NewsScout(archive, config=cfg, universe=[], sec=SecEdgar(None))
+    scout.client = SafeClient(headers=scout.client._client.headers, transport=httpx.MockTransport(h))
+    scout.collect()
+    assert seen and seen[0].startswith("Mozilla/5.0") and "python-httpx" not in seen[0]

@@ -31,6 +31,12 @@ from .archive import IntelArchive, now
 from .text import norm_key, tag_tickers, tone
 
 SEED = Path(__file__).resolve().parents[2] / "data_seed" / "news_feeds.json"
+# Some public feeds (notably bls.gov) answer "403 Access Denied" to the default
+# python-httpx User-Agent. A standard browser string is accepted. SEC requests
+# keep their own contact User-Agent, which the SEC requires.
+BROWSER_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+              "Chrome/131.0.0.0 Safari/537.36")
+FEED_HEADERS = {"User-Agent": BROWSER_UA, "Accept": "application/rss+xml, application/xml;q=0.9, */*;q=0.8"}
 MAX_ITEM_AGE_DAYS = 14  # feed items published longer ago than this are skipped, not archived
 SEC_FORMS = {"8-K": "material event", "10-Q": "quarterly report", "10-K": "annual report", "4": "insider transaction",
              "S-1": "registration", "SC 13D": "activist stake", "SC 13G": "large passive stake", "DEF 14A": "proxy"}
@@ -155,7 +161,7 @@ class NewsScout:
     def __init__(self, archive: IntelArchive, client: SafeClient | None = None, yahoo=None,
                  sec: SecEdgar | None = None, config: dict | None = None, universe: list[str] | None = None):
         self.archive = archive
-        self.client = client or SafeClient()
+        self.client = client or SafeClient(headers=FEED_HEADERS)
         self.yahoo = yahoo
         self.config = config or load_feed_config()
         self.companies: dict[str, list[str]] = self.config["companies"]

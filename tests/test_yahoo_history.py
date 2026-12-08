@@ -87,3 +87,49 @@ def test_history_cache_is_raw_and_reused(tmp_path):
     assert h1.provenance.label == "SYNTHETIC_FIXTURE" == h2.provenance.label
     assert h2.bars[0].day.year == 2021
     assert len(list((tmp_path / "prices" / "SPY").glob("*.csv"))) == 1
+
+
+class CountingTicker(FakeTicker):
+    calls = 0
+
+    def history(self, start, end, **kw):
+        CountingTicker.calls += 1
+        return super().history(start, end, **kw)
+
+    def option_chain(self, exp):
+        CountingTicker.calls += 1
+        return super().option_chain(exp)
+
+
+def test_yahoo_cache_reuses_answers_and_expires():
+    CountingTicker.calls = 0
+    now = [0.0]
+    p = YahooProvider(yf_module=SimpleNamespace(Ticker=CountingTicker), cache_seconds=300, clock=lambda: now[0])
+    today = date.today()
+    p.history("SPY", today - timedelta(days=420), today)
+    p.quote("SPY")                                   # served from the cached 420-day window
+    p.history("SPY", today - timedelta(days=30), today)
+    for _ in range(3):
+        p.chain("SPY", date(2027, 1, 15))            # chain fetched once; its spot price comes from cache
+    p.expirations("SPY"), p.expirations("SPY")
+    assert CountingTicker.calls == 2 and p.fetches == 3
+    now[0] = 301.0                                   # after the TTL a fresh answer is fetched
+    p.quote("SPY")
+    assert CountingTicker.calls == 3
+
+
+def test_yahoo_cache_can_be_turned_off():
+    CountingTicker.calls = 0
+    p = YahooProvider(yf_module=SimpleNamespace(Ticker=CountingTicker), cache_seconds=0)
+    p.quote("SPY"), p.quote("SPY")
+    assert CountingTicker.calls == 2
+
+
+def test_yahoo_requests_are_spaced_out(monkeypatch):
+    import time
+    monkeypatch.setenv("OA_YAHOO_MIN_INTERVAL", "0.05")
+    p = YahooProvider(yf_module=SimpleNamespace(Ticker=CountingTicker), cache_seconds=0)
+    t0 = time.monotonic()
+    for _ in range(4):
+        p.expirations("SPY")
+    assert time.monotonic() - t0 >= 0.15
