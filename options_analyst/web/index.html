@@ -117,11 +117,14 @@ ul.tight{margin:4px 0;padding-left:18px}
 
 <section id="brief">
   <div class="grid g2">
-    <div class="card"><h3>Build today's briefing</h3>
-      <p class="muted">Collects news first if you have not, then gathers regime, events, sentiment and options activity for the whole universe. Takes a minute with live data.</p>
+    <div class="card"><h3>Build a briefing</h3>
+      <p class="muted">Collects fresh news, then puts the top stories, market moves, what to watch (Fed, CPI, jobs, options expiration, earnings), regime, sentiment and options activity in one page. Takes a minute with live data.</p>
+      <div style="margin-bottom:8px"><label style="display:inline"><input type="radio" name="b-scope" value="day" checked style="width:auto"> Today</label>
+      <label style="display:inline;margin-left:12px"><input type="radio" name="b-scope" value="week" style="width:auto"> This week</label></div>
       <label style="display:inline"><input type="checkbox" id="b-flow" checked style="width:auto"> include options activity</label>
       <label style="display:inline;margin-left:12px"><input type="checkbox" id="b-sent" checked style="width:auto"> include sentiment</label>
-      <div style="margin-top:8px"><button class="btn" onclick="buildBrief(this)">Build briefing</button></div></div>
+      <div style="margin-top:8px"><button class="btn" onclick="buildBrief(this)">Build briefing</button>
+        <button class="btn ghost" onclick="downloadBrief()">Download (.md)</button></div></div>
     <div class="card"><h3>Past briefings</h3><div id="blist"></div></div>
   </div>
   <div class="card" style="margin-top:14px"><div id="bview" class="muted">No briefing selected.</div></div>
@@ -238,15 +241,16 @@ async function tickerCheck(){const t=$('#i-tk').value;$('#tcheck').innerHTML='<d
    <h3 style="margin-top:10px">Why it moved (evidence, not proof)</h3><ul class="tight">${[...w.facts,...w.reported,...w.readings].map(x=>`<li>${esc(x)}</li>`).join('')}</ul><p class="muted">${esc(w.caveat)}</p>`}
 async function feats(){$('#feats').innerHTML='<div class="muted">Checking…</div>';const r=await j('/api/intel/features');
   $('#feats').innerHTML=`<table><tr><th>Reading</th><th class="n">Pairs</th><th class="n">IC</th><th class="n">Hit rate</th><th>Verdict</th></tr>${r.results.map(x=>`<tr><td>${x.feature}</td><td class="n">${x.n}</td><td class="n">${x.ic??'—'}</td><td class="n">${x.hit_rate==null?'—':pct(x.hit_rate)}</td><td><span class="chip">${x.verdict}</span></td></tr>`).join('')}</table>`}
-function md(t){const out=[];let tbl=null,ul=false;const inl=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(^|\s)_(.+?)_(?=\s|$)/g,'$1<i>$2</i>');
+function md(t){const out=[];let tbl=null,ul=false;const inl=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(^|\s)_(.+?)_(?=\s|$)/g,'$1<i>$2</i>').replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
   const flush=()=>{if(tbl){out.push('<table>'+tbl.map((r,i)=>'<tr>'+r.map(c=>i?`<td>${inl(c)}</td>`:`<th>${inl(c)}</th>`).join('')+'</tr>').join('')+'</table>');tbl=null}if(ul){out.push('</ul>');ul=false}};
   for(const l of t.split('\n')){if(l.startsWith('|')){if(ul){out.push('</ul>');ul=false}const c=l.slice(1,-1).split('|').map(x=>x.trim());if(c.every(x=>/^-+$/.test(x)))continue;(tbl=tbl||[]).push(c);continue}
    if(tbl)flush();if(l.startsWith('- ')){if(!ul){out.push('<ul class="tight">');ul=true}out.push(`<li>${inl(l.slice(2))}</li>`);continue}
    flush();if(l.startsWith('## '))out.push(`<h3 style="margin-top:14px">${inl(l.slice(3))}</h3>`);else if(l.startsWith('# '))out.push(`<h2>${inl(l.slice(2))}</h2>`);else if(l.trim())out.push(`<p>${inl(l)}</p>`)}
   flush();return out.join('')}
 LOAD.brief=async()=>{const l=await j('/api/intel/briefings');$('#blist').innerHTML=l.length?`<table>${l.map(b=>`<tr><td><a href="#brief" onclick="openBrief(${b.id});return false">Briefing #${b.id}</a></td><td class="muted">${b.created_at.slice(0,16).replace('T',' ')}</td></tr>`).join('')}</table>`:'<div class="muted">None yet.</div>';if(l.length&&!window._bOpen)openBrief(l[0].id)};
-async function openBrief(id){window._bOpen=id;const b=await j('/api/intel/briefings/'+id);$('#bview').innerHTML=md(b.markdown)}
-async function buildBrief(b){b.disabled=true;b.textContent='Building…';try{const r=await j(`/api/intel/briefing?include_flow=${$('#b-flow').checked}&include_sentiment=${$('#b-sent').checked}`,{method:'POST'});window._bOpen=r.id;$('#bview').innerHTML=md(r.markdown);LOAD.brief()}catch(e){b.textContent='Failed'}finally{b.disabled=false;b.textContent='Build briefing'}}
+async function openBrief(id){window._bOpen=id;const b=await j('/api/intel/briefings/'+id);window._bMd=b.markdown;$('#bview').innerHTML=md(b.markdown)}
+function downloadBrief(){if(!window._bMd)return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([window._bMd],{type:'text/markdown'}));a.download=`briefing-${window._bOpen||'latest'}.md`;a.click();URL.revokeObjectURL(a.href)}
+async function buildBrief(b){b.disabled=true;b.textContent='Building…';try{const sc=document.querySelector('input[name=b-scope]:checked').value;const r=await j(`/api/intel/briefing?include_flow=${$('#b-flow').checked}&include_sentiment=${$('#b-sent').checked}&scope=${sc}&collect_news=true`,{method:'POST'});window._bOpen=r.id;window._bMd=r.markdown;$('#bview').innerHTML=md(r.markdown);LOAD.brief()}catch(e){b.textContent='Failed'}finally{b.disabled=false;b.textContent='Build briefing'}}
 
 window.addEventListener('hashchange',()=>{const t=location.hash.slice(1);if(t&&!$('#'+t).classList.contains('on'))show(t)});
 
