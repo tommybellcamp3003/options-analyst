@@ -24,7 +24,7 @@ class IntelDesk:
         self.sentiment = SentimentGauge(self.archive, client=client)
         self.flow = FlowScout(provider, self.archive)
         self.editor = Editor(self.archive, provider, calendar, settings.universe, settings.data_mode,
-                             self.sentiment, self.flow, scan_fn)
+                             self.sentiment, self.flow, scan_fn, collect_fn=self.news.collect)
 
     def evaluate_all(self, horizon: int = 10) -> list[dict]:
         today = date.today()

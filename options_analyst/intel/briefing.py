@@ -16,6 +16,7 @@ from pathlib import Path
 
 from ..audit import audit
 from ..regime import detect_regime
+from . import digest
 from .archive import IntelArchive, now
 
 OUT_DIR = Path("var/briefings")
@@ -27,11 +28,12 @@ def _pct(x: float | None) -> str:
 
 class Editor:
     def __init__(self, archive: IntelArchive, provider, calendar, universe: list[str], data_mode: str,
-                 sentiment=None, flow=None, scan_fn=None, out_dir: Path = OUT_DIR):
+                 sentiment=None, flow=None, scan_fn=None, out_dir: Path = OUT_DIR, collect_fn=None):
         self.archive, self.provider, self.calendar = archive, provider, calendar
         self.universe, self.data_mode = universe, data_mode
         self.sentiment, self.flow, self.scan_fn = sentiment, flow, scan_fn
         self.out_dir = out_dir
+        self.collect_fn = collect_fn
 
     # ------------------------------------------------------------ pieces
     def _regime(self, today: date) -> dict:
@@ -48,21 +50,45 @@ class Editor:
                                 {"published_at": i["published_at"].isoformat() if i["published_at"] else None}
                                 for i in items if i["kind"] == kind][:n]
         return {"official": pick("official", 10), "filings": pick("filing", 15), "media": pick("media", 12),
-                "total": len(items)}
+                "total": len(items), "hours": hours}
 
-    def build(self, include_flow: bool = True, include_sentiment: bool = True) -> dict:
+    def _digest(self, scope: str, today: date, sentiment: dict, flow: dict) -> dict:
+        hours = digest.news_hours(scope, today)
+        items = self.archive.recent_news(now() - timedelta(hours=hours), limit=600)
+        by_ticker = digest.stories_by_ticker(items, self.universe)
+        mv = digest.movers(self.provider, self.universe, today, 5 if scope == "week" else 1)
+        end = digest.watch_end(scope, today)
+        return {"scope": scope, "news_hours": hours, "news_total": len(items),
+                "top_stories": digest.top_stories(items, self.universe, 15 if scope == "week" else 8),
+                "by_ticker": by_ticker, "movers": mv, "watch_until": end.isoformat(),
+                "watch": digest.watch_ahead(self.calendar, today, end, self.universe),
+                "flags": digest.flags(mv["rows"], by_ticker, sentiment, flow, self.calendar, self.universe, today)}
+
+    def build(self, include_flow: bool = True, include_sentiment: bool = True, scope: str = "day",
+              collect_news: bool = False) -> dict:
+        if scope not in digest.SCOPES:
+            raise ValueError(f"scope must be one of {digest.SCOPES}")
         today = date.today()
-        data = {"created_at": now().isoformat(), "data_mode": self.data_mode, "regime": self._regime(today),
+        collect_note = None
+        if collect_news and self.collect_fn:
+            try:
+                rep = self.collect_fn()
+                collect_note = f"Collected news just now: {rep.get('new_items', 0)} new item(s)."
+            except Exception as exc:  # noqa: BLE001
+                collect_note = f"News collection failed ({exc}); using what was already archived."
+        data = {"created_at": now().isoformat(), "data_mode": self.data_mode, "scope": scope,
+                "collect_note": collect_note, "regime": self._regime(today),
                 "events": [e.__dict__ | {"day": e.day.isoformat()} for e in self.calendar.between(today, today + timedelta(days=14))],
-                "news": self._news()}
+                "news": self._news(digest.news_hours(scope, today))}
         data["sentiment"] = {s: self.sentiment.read(s) for s in self.universe} if include_sentiment and self.sentiment else {}
         data["flow"] = {s: self.flow.read(s, today) for s in self.universe} if include_flow and self.flow else {}
+        data["digest"] = self._digest(scope, today, data["sentiment"], data["flow"])
         data["scan"] = self.scan_fn() if self.scan_fn else None
         md = render_markdown(data)
         bid = self.archive.save_briefing(md, data)
         self.out_dir.mkdir(parents=True, exist_ok=True)
-        (self.out_dir / f"{today.isoformat()}-{bid}.md").write_text(md, encoding="utf-8")
-        audit("intel.briefing", {"id": bid, "news": data["news"]["total"]})
+        (self.out_dir / f"{today.isoformat()}-{scope}-{bid}.md").write_text(md, encoding="utf-8")
+        audit("intel.briefing", {"id": bid, "scope": scope, "news": data["news"]["total"]})
         return {"id": bid, "markdown": md, "data": data}
 
     # ------------------------------------------------------- why explainer
@@ -99,10 +125,64 @@ class Editor:
                 "caveat": "These things happened around the move. Timing alone does not prove what caused it."}
 
 
+def _link(s: dict) -> str:
+    title = s["title"].replace("[", "(").replace("]", ")")
+    url = s.get("url") or ""
+    return f"[{title}]({url})" if url.startswith(("http://", "https://")) else title
+
+
+def _label(kind: str) -> str:
+    return "FACT" if kind in ("official", "filing") else "REPORTED"
+
+
+def _window(hours: int) -> str:
+    return "last 7 days" if hours >= 168 else f"last {hours}h"
+
+
+def render_digest(g: dict) -> list[str]:
+    week = g["scope"] == "week"
+    L = [f"## Top stories ({_window(g['news_hours'])})"]
+    L += [f"- {_label(s['kind'])}: {_link(s)} - {s['source']}"
+          + (f" ({', '.join(s['tickers'])})" if s["tickers"] else "") for s in g["top_stories"]] \
+        or ["- No news archived for this window. Press Collect news (or run `cli news`) first."]
+    mv = g["movers"]
+    L += ["", f"## Market moves ({'5 trading days' if week else 'last trading day'})"]
+    rows = sorted(mv["rows"], key=lambda r: (r["symbol"] not in digest.INDEXES, -abs(r["change"])))
+    if rows:
+        L += ["| Ticker | Close | Change | vs usual swing |", "|---|---|---|---|"]
+        L += [f"| {r['symbol']} | {r['close']} | {r['change']:+.1%} | "
+              f"{'n/a' if r['z'] is None else str(abs(r['z'])) + 'x'} |" for r in rows]
+        L.append(f"- FACT: prices from {rows[0]['data_label']}. \"vs usual swing\" compares the move with the "
+                 "ticker's own daily moves over the past month; 2x or more is unusual.")
+    L += [f"- Price data UNAVAILABLE for {e}" for e in mv["errors"][:5]]
+    L += ["", f"## What to watch ({'next 7 days' if week else 'today and next trading day'}, through {g['watch_until']})"]
+    if g["watch"]:
+        for e in g["watch"]:
+            who = "market-wide" if e["symbol"] == "*" else e["symbol"]
+            L.append(f"- **{e['day']}{' (TODAY)' if e['when'] else ''} {e['kind']}** ({who}, {e['status'].lower()}): "
+                     + e["what_to_watch"])
+    else:
+        L.append("- No scheduled Fed, CPI, jobs, expiration or earnings events on file for this window.")
+    L += ["", "## Worth a look today (rule-based readings)"]
+    L += [f"- READING: {f}" for f in g["flags"]] or ["- READING: nothing unusual in your watchlist by these rules."]
+    L.append("- These are prompts to look closer, not signals. They have not been shown to predict returns.")
+    if g["by_ticker"]:
+        L += ["", "## News by ticker"]
+        for sym, v in sorted(g["by_ticker"].items(), key=lambda kv: -kv[1]["count"]):
+            L.append(f"- **{sym}** ({v['count']}): " + "; ".join(f"{_label(h['kind'])}: {_link(h)}" for h in v["headlines"]))
+    return L + [""]
+
+
 def render_markdown(d: dict) -> str:
-    L = [f"# Morning briefing - {d['created_at'][:10]}", "",
+    week = d.get("scope") == "week"
+    title = "Weekly briefing" if week else "Morning briefing"
+    L = [f"# {title} - {d['created_at'][:10]}", "",
          f"_Data mode: {d['data_mode']}. FACT = measured or primary source; REPORTED = media headline; "
          "READING = this program's rule-based interpretation. Nothing here is a trade recommendation._", ""]
+    if d.get("collect_note"):
+        L += [f"_{d['collect_note']}_", ""]
+    if d.get("digest"):
+        L += render_digest(d["digest"])
     r = d["regime"]
     L += ["## Market regime (SPY)", f"- FACT: labels {', '.join(r['labels'])}" + (f" ({r.get('data_label')})" if r.get("data_label") else "")]
     if r.get("metrics"):
@@ -116,7 +196,7 @@ def render_markdown(d: dict) -> str:
     if any(e["kind"] in ("FOMC", "CPI", "JOBS") for e in d["events"]):
         L.append("- READING: a macro release falls inside a typical 2-8 week hold; expect wider moves around it.")
     n = d["news"]
-    L += ["", "## Official releases (last 48h)"] + ([f"- FACT: {i['title']} [{i['source']}]" for i in n["official"]] or ["- None collected."])
+    L += ["", f"## Official releases ({_window(n.get('hours', 48))})"] + ([f"- FACT: {i['title']} [{i['source']}]" for i in n["official"]] or ["- None collected."])
     L += ["", "## Company filings (SEC EDGAR)"] + ([f"- FACT: {i['title']}" for i in n["filings"]] or ["- None collected (needs OA_SEC_USER_AGENT)."])
     L += ["", "## Headlines (media, reported)"] + ([f"- REPORTED: {i['title']} [{i['source']}]" for i in n["media"]] or ["- None collected."])
     if d["sentiment"]:

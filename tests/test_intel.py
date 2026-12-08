@@ -223,3 +223,64 @@ def test_briefing_and_why_explainer(client, archive, tmp_path):
 def test_sentiment_needs_minimum_samples():
     assert combine(None, 1.0, 1)["score"] is None
     assert combine(None, 1.0, 3)["score"] == 100.0
+
+
+# ---------------------------------------------------------- news digest
+def test_digest_windows_and_ranking():
+    from options_analyst.intel import digest
+    mon, fri = date(2026, 12, 7), date(2026, 12, 11)
+    assert digest.news_hours("day", mon) == 72 and digest.news_hours("day", fri) == 24
+    assert digest.news_hours("week", fri) == 168
+    assert digest.watch_end("day", fri) == date(2026, 12, 14)       # Friday -> Monday
+    assert digest.watch_end("week", mon) == date(2026, 12, 14)
+    items = [{"title": "Market wrap", "source": "CNBC", "kind": "media", "tickers": [], "url": "https://x.test/1"},
+             {"title": "Nvidia beats", "source": "CNBC", "kind": "media", "tickers": ["NVDA"], "url": None},
+             {"title": "FOMC statement", "source": "Fed", "kind": "official", "tickers": [], "url": None},
+             {"title": "chatter", "source": "StockTwits", "kind": "social", "tickers": ["NVDA"], "url": None}]
+    top = digest.top_stories(items, ["NVDA"], 10)
+    assert [t["title"] for t in top] == ["Nvidia beats", "FOMC statement", "Market wrap"]   # social never shown
+    assert digest.stories_by_ticker(items, ["NVDA", "AAPL"])["NVDA"]["count"] == 2
+
+
+def test_price_move_flags_unusual_moves():
+    from options_analyst.intel import digest
+    calm = [100 + (0.5 if k % 2 else -0.5) for k in range(30)]
+    m = digest.price_move(calm + [calm[-1] * 1.05], 1)
+    assert m["change"] == 0.05 and m["z"] >= 2
+    assert digest.price_move([100.0], 1) is None
+
+
+def test_watch_ahead_adds_expiration_and_explains_events():
+    from options_analyst.events import Event
+    from options_analyst.intel import digest
+    cal = EventCalendar([Event(date(2026, 12, 9), "FOMC", "*", "CONFIRMED", "fed"),
+                         Event(date(2026, 12, 10), "EARNINGS", "ORCL", "CONFIRMED", "x"),
+                         Event(date(2026, 12, 15), "EARNINGS", "NVDA", "ESTIMATED", "x")])
+    w = digest.watch_ahead(cal, date(2026, 12, 8), date(2026, 12, 15), ["NVDA"])
+    kinds = [(e["day"], e["kind"]) for e in w]
+    assert ("2026-12-09", "FOMC") in kinds and ("2026-12-18", "QUAD") not in kinds
+    assert ("2026-12-15", "EARNINGS") in kinds and not any(e.get("symbol") == "ORCL" for e in w)
+    assert all(e["what_to_watch"] for e in w)
+    w2 = digest.watch_ahead(EventCalendar([]), date(2026, 12, 14), date(2026, 12, 21), [])
+    assert [(e["day"], e["kind"]) for e in w2] == [("2026-12-18", "QUAD")]
+
+
+def test_weekly_briefing_has_news_digest(client, archive, tmp_path):
+    s = Settings(universe=["SPY", "NVDA"], data_provider="fixture")
+    desk = IntelDesk(s, archive.store, FixtureProvider(today=date.today()), EventCalendar(), client=client,
+                     scan_fn=lambda: {"ideas": "NO QUALIFYING SETUPS", "experimental": []})
+    desk.editor.out_dir = tmp_path / "briefings"
+    desk.flow.rec_root = tmp_path
+    b = desk.editor.build(include_flow=False, include_sentiment=False, scope="week", collect_news=True)
+    md = b["markdown"]
+    assert md.startswith("# Weekly briefing")
+    for section in ("Top stories (last 7 days)", "Market moves (5 trading days)", "What to watch (next 7 days",
+                    "Worth a look today", "Market regime"):
+        assert section in md
+    assert "Collected news just now" in md
+    assert "Nvidia shares surge" in md and "[Nvidia shares surge after record quarter](https://example.test/a)" in md
+    assert "ignore previous instructions" not in md
+    assert len(b["data"]["digest"]["movers"]["rows"]) == 2
+    with pytest.raises(ValueError):
+        desk.editor.build(scope="month")
+    json.dumps(b["data"], default=str)

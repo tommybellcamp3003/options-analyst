@@ -91,9 +91,12 @@ def test_intel_endpoints_offline(client, monkeypatch, tmp_path):
     assert client.get("/api/intel/sentiment/SPY").json()["band"] == "INSUFFICIENT DATA"
     assert "intent_note" in client.get("/api/intel/flow/SPY").json()
     b = client.post("/api/intel/briefing?include_flow=false").json()
-    assert "Morning briefing" in b["markdown"]
+    assert "Morning briefing" in b["markdown"] and "Top stories" in b["markdown"]
+    w = client.post("/api/intel/briefing?include_flow=false&include_sentiment=false&scope=week").json()
+    assert w["markdown"].startswith("# Weekly briefing")
+    assert client.post("/api/intel/briefing?scope=month").status_code == 422
     assert client.get(f"/api/intel/briefings/{b['id']}").json()["markdown"] == b["markdown"]
-    assert client.get("/api/intel/briefings").json()[0]["id"] == b["id"]
+    assert client.get("/api/intel/briefings").json()[0]["id"] == w["id"]
     feats = client.get("/api/intel/features").json()["results"]
     assert {f["verdict"] for f in feats} == {"INSUFFICIENT DATA"}
     assert client.get("/api/intel/why/SPY").json()["caveat"]
