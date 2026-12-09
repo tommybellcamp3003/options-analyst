@@ -42,3 +42,8 @@
 - Briefing now opens with **Top stories**, **Market moves** (with a "vs usual swing" measure), **What to watch** (FOMC, CPI, jobs, monthly/quarterly options expiration, earnings, each with a plain-English note on what it usually means for option prices), **Worth a look today** (rule-based readings) and **News by ticker**.
 - Two editions: **Today** (last 24h of news, 72h on Mondays; events through the next trading day) and **This week** (last 7 days; next 7 days).
 - Dashboard: Today / This week choice, collects fresh news before building, clickable headline links, Download (.md). API `POST /api/intel/briefing?scope=day|week&collect_news=true`; CLI `briefing --week --collect`.
+
+## Unreleased - One-click launcher
+- `start-windows.bat` and `start-mac.command`: double-click to set up on first run (virtual environment + install), reinstall automatically when `pyproject.toml` changes, start the dashboard and open it in the browser.
+- `python -m options_analyst.launch`: starts the server on 127.0.0.1 only, from the project folder, and opens the browser when ready; if already running, it just opens the tab.
+- Beginner setup steps in the README.
