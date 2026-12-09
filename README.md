@@ -24,7 +24,50 @@ summarized in [`MASTER_SPECIFICATION.md`](MASTER_SPECIFICATION.md).
 
 See [`ROADMAP.md`](ROADMAP.md) and [`BLOCKERS.md`](BLOCKERS.md).
 
-## Run it
+## Start it with a double-click (easiest)
+
+You set this up once. After that, starting the app is one double-click and the
+dashboard opens in your web browser by itself.
+
+**One-time setup (Windows)**
+
+1. **Install Python.** Go to https://www.python.org/downloads/ and click the big
+   yellow download button. Run the file you downloaded and accept the
+   defaults. If you see a box saying **"Add python.exe to PATH"**, tick it. If
+   a black window asks you a yes/no question, type **Y** and press Enter.
+2. **Download the app.** On the GitHub page for this project, click the green
+   **Code** button, then **Download ZIP**. Open your Downloads folder,
+   right-click the ZIP, choose **Extract All...**, and pick a place you will
+   remember, such as your Documents folder.
+3. **Start it.** Open the extracted `options-analyst` folder and double-click
+   **`start-windows.bat`**. The first time, a black window shows setup
+   messages for a few minutes (it needs the internet; if it asks a yes/no
+   question, type **Y** and press Enter). When it finishes, the
+   dashboard opens in your browser. If Windows shows a blue
+   "Windows protected your PC" box, click **More info**, then **Run anyway**.
+4. **Make a desktop shortcut (optional).** Right-click `start-windows.bat`,
+   choose **Show more options** (Windows 11), then **Send to > Desktop
+   (create shortcut)**. From now on, double-click that shortcut.
+
+**Every day after that:** double-click the shortcut. Keep the black window open
+while you use the dashboard; close it when you are done to stop the app. If
+the app is already running, double-clicking just opens the dashboard again.
+
+**Mac:** same steps, but double-click **`start-mac.command`** instead. If the
+Mac says it can't be opened, right-click the file, choose **Open**, then
+**Open** again (only needed the first time). For a Dock shortcut, drag the
+file to the right side of the Dock.
+
+**If something goes wrong:** read the message in the window. To redo setup
+from scratch, delete the hidden `.venv` folder inside the app folder and
+double-click the start file again. When you download a newer version of the
+app, the start file notices and installs what changed by itself.
+
+Your data (paper trades, ledger, briefings) is kept in the `var` folder inside
+the app folder. If you download a newer version into a new folder, copy `var`
+(and `.env`, if you made one) across to keep your history.
+
+## Run it (command line)
 
 You need Python 3.11+.
 
@@ -37,7 +80,8 @@ python -m pytest -q                                   # all tests should pass
 uvicorn options_analyst.api:app --reload
 ```
 
-Open http://127.0.0.1:8000.
+Open http://127.0.0.1:8000. (`python -m options_analyst.launch` starts the
+server and opens the browser for you; the start files above run exactly that.)
 
 ### Data (all free)
 
