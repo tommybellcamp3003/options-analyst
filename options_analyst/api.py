@@ -35,7 +35,7 @@ app = FastAPI(title="Options Analyst (AXIOM V3) - research and paper trading onl
 def ctx():
     s = load_settings()
     store = Store()
-    return {"settings": s, "provider": make_provider(s), "store": store, "registry": Registry(store), "calendar": EventCalendar(),
+    return {"settings": s, "provider": make_provider(s), "store": store, "registry": Registry(store), "calendar": EventCalendar.for_settings(s),
             "risk": RiskManager()}
 
 

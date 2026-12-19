@@ -42,6 +42,16 @@ class EventCalendar:
     def __init__(self, events: list[Event] | None = None):
         self.events = sorted(events if events is not None else load_events(), key=lambda e: e.day)
 
+    @classmethod
+    def for_settings(cls, settings, today: date | None = None) -> "EventCalendar":
+        """Seeded events plus Finnhub earnings dates when FINNHUB_API_KEY is set.
+        A Finnhub failure leaves earnings UNKNOWN; it never stops the app."""
+        events = load_events()
+        if getattr(settings, "finnhub_key", None):
+            from .data.earnings import fetch_earnings
+            events += fetch_earnings(settings.finnhub_key, settings.universe, today=today)
+        return cls(events)
+
     def between(self, start: date, end: date, symbol: str | None = None) -> list[Event]:
         return [e for e in self.events if start <= e.day <= end and (symbol is None or e.symbol in ("*", symbol))]
 

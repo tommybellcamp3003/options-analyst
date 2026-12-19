@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased - 2026-12-19 - Live data sources
+- Tradier sandbox adapter verified against the live sandbox (quotes, expirations, chains with IV and Greeks).
+- Earnings dates from Finnhub's free calendar (`FINNHUB_API_KEY`): one call per universe stock, cached 12 hours, labelled ESTIMATED, failures fall back to UNKNOWN. Closes blocker B4.
+- Safety allowlist: `finnhub.io` calendar path only.
+
 ## 0.1.0 - 2026-12-05 - Phase 1 Foundation
 - Financial Calculation Engine: Black-Scholes-Merton with dividends, Greeks, IV solver, American binomial; multi-leg payoff, max profit/loss, breakevens, 2/4/8-week scenarios, sizing.
 - Paper-only safety guard (GET-only allowlist, order/account paths blocked, production host refused) and append-only audit log.
