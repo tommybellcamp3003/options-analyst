@@ -86,3 +86,33 @@ def test_allowlist():
     check_url("GET", "https://publicreporting.cftc.gov/resource/gpe5-46if.json")
     with pytest.raises(BlockedRequest):
         check_url("GET", "https://publicreporting.cftc.gov/resource/other.json")
+
+
+def test_finra_cache_merges_symbol_sets(tmp_path):
+    calls = []
+    P.finra_short_volume(["AAPL"], today=TODAY, transport=finra_transport(calls), root=tmp_path)
+    P.finra_short_volume(["ZZZ"], today=TODAY, transport=finra_transport(calls), root=tmp_path)
+    n = len(calls)
+    P.finra_short_volume(["AAPL"], today=TODAY, transport=finra_transport(calls), root=tmp_path)
+    assert len(calls) == n  # AAPL rows were kept when ZZZ was added
+
+
+def test_finra_one_bad_day_does_not_drop_others(tmp_path):
+    def h(req):
+        if "20261216" in req.url.path:
+            raise httpx.ConnectError("boom")
+        return httpx.Response(200, text=finra_text(0.5))
+    out = P.finra_short_volume(["AAPL"], today=TODAY, transport=httpx.MockTransport(h), root=tmp_path)
+    assert out["available"] and out["days_in_average"] == 10
+
+
+def test_cftc_bad_shape_is_unavailable_not_crash(tmp_path):
+    t = httpx.MockTransport(lambda r: httpx.Response(200, json={"error": "throttled"}))
+    assert P.cftc_positioning(transport=t, root=tmp_path)["available"] is False
+
+
+def test_safe_positioning_isolates_failures(monkeypatch):
+    monkeypatch.setattr(P, "finra_short_volume", lambda u: (_ for _ in ()).throw(RuntimeError("x")))
+    monkeypatch.setattr(P, "cftc_positioning", lambda: {"available": True, "rows": []})
+    out = P.safe_positioning(["AAPL"])
+    assert out["finra"]["available"] is False and out["cftc"]["available"] is True
