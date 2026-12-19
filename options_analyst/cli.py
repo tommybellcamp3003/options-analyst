@@ -129,7 +129,7 @@ def main(argv: list[str] | None = None) -> int:
         from .events import EventCalendar
         from .intel.desk import IntelDesk
 
-        desk = IntelDesk(s, store, provider, EventCalendar(), scan_fn=lambda: LiveDesk(reg, provider, store).scan())
+        desk = IntelDesk(s, store, provider, EventCalendar.for_settings(s), scan_fn=lambda: LiveDesk(reg, provider, store).scan())
         if a.cmd == "news":
             _print(desk.news.collect())
         elif a.cmd == "briefing":

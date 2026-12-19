@@ -41,6 +41,8 @@ ALLOWED: dict[str, tuple[str, ...]] = {
     "api.stocktwits.com": ("/api/2/streams/symbol/",),
     "www.cnbc.com": ("/id/",),
     "rss.nytimes.com": ("/services/xml/rss/",),
+    # Earnings dates (free key). Calendar endpoint only.
+    "finnhub.io": ("/api/v1/calendar/earnings",),
 }
 
 # Defence in depth: even on an allowed host these fragments are always blocked.
