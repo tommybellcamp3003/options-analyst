@@ -125,3 +125,16 @@ def test_switched_off_and_git_copies_are_skipped(tmp_path, monkeypatch):
 def test_updates_from_main_of_this_repo():
     assert updater.BRANCH == "main"
     assert updater.REPO == "tommybellcamp3003/options-analyst"
+
+
+def test_temp_files_are_unique_per_process(tmp_path, monkeypatch):
+    seen = []
+    real_replace = updater.os.replace
+
+    def spy(src, dst):
+        seen.append(str(src))
+        return real_replace(src, dst)
+
+    monkeypatch.setattr(updater.os, "replace", spy)
+    run(tmp_path, SHA1, {"app.py": "v1"})
+    assert any(f".{updater.os.getpid()}.torc-new" in s for s in seen)

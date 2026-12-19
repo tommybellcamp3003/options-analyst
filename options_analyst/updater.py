@@ -111,7 +111,7 @@ def apply_zip(root: Path, data: bytes, old_files: list[str]) -> tuple[list[str],
                 if dest.is_file() and dest.read_bytes() == body:
                     continue
                 dest.parent.mkdir(parents=True, exist_ok=True)
-                tmp = dest.with_name(dest.name + ".torc-new")
+                tmp = dest.with_name(f"{dest.name}.{os.getpid()}.torc-new")
                 tmp.write_bytes(body)
                 if (info.external_attr >> 16) & stat.S_IXUSR and os.name != "nt":
                     tmp.chmod(0o755)

@@ -14,6 +14,7 @@ def test_port_in_use_detects_listener():
 def test_already_running_only_opens_browser(monkeypatch):
     opened = []
     monkeypatch.setattr(launch, "port_in_use", lambda h, p: True)
+    monkeypatch.setattr(launch, "is_dashboard", lambda h, p: True)
     monkeypatch.setattr(launch.webbrowser, "open", opened.append)
     assert launch.main(["--port", "8123"]) == 0
     assert opened == ["http://127.0.0.1:8123"]
@@ -25,3 +26,19 @@ def test_launcher_listens_on_localhost_only():
 
 def test_project_root_holds_pyproject():
     assert (launch.PROJECT_ROOT / "pyproject.toml").exists()
+
+
+def test_other_program_on_port_is_not_mistaken_for_dashboard(monkeypatch):
+    opened = []
+    monkeypatch.setattr(launch, "port_in_use", lambda h, p: True)
+    monkeypatch.setattr(launch, "is_dashboard", lambda h, p: False)
+    monkeypatch.setattr(launch.webbrowser, "open", opened.append)
+    assert launch.main(["--port", "8123"]) == 1
+    assert opened == []
+
+
+def test_is_dashboard_false_for_non_http_listener():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        s.listen()
+        assert not launch.is_dashboard("127.0.0.1", s.getsockname()[1])
