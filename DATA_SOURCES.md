@@ -17,6 +17,8 @@
 | News: Fed, BLS, SEC press RSS (official); SEC EDGAR submissions (filings); CNBC, NYT headline RSS and Yahoo ticker news (reported) | headlines + links only | Built (`data_seed/news_feeds.json`); Fed verified 2026-12-06; SEC needs `OA_SEC_USER_AGENT` | Free |
 | StockTwits public symbol stream | self-tagged bullish/bearish share, chatter | Built; format verified 2026-12-06 | Free |
 | Finnhub (free key, `FINNHUB_API_KEY`) | Earnings dates for the universe stocks, next ~10 weeks, labelled ESTIMATED | Built; live-verified 2026-12-19 | Free |
+| US Treasury daily yield curve (home.treasury.gov) | 3-month T-bill rate used as the risk-free rate for pricing (`OA_RISK_FREE_RATE` overrides) | Built; live-verified 2026-12-19; refreshes every 12h | Free, no key |
+| Cboe daily index history (cdn-api.cboe.com) | VIX9D, VIX, VIX3M closes: VIX term structure shape on Command Center and briefing; VIX level feeds the regime fear label | Built; live-verified 2026-12-19; refreshes every 12h | Free, no key |
 | X, Reddit | sentiment | Not built (no free API) | Paid |
 
 Every record stores `source`, `label`, `as_of`, `ingested_at` and

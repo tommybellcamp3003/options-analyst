@@ -31,6 +31,7 @@ class Settings:
     starting_paper_equity: float = 100_000.0
     data_provider: str = "auto"  # auto | tradier | yahoo | fixture
     finnhub_key: str | None = None
+    rate_source: str = "fixed default"
 
     @property
     def data_mode(self) -> str:

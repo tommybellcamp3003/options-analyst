@@ -77,6 +77,20 @@ option history over time so the estimates can be checked and replaced.
 
 ## Daily routine (automate it)
 
+**Easiest (Windows):** schedule everything with one command, run once from the project folder:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\schedule_daily_windows.ps1 -Time "16:45"
+```
+
+That runs `python -m options_analyst.cli daily` every weekday (use your local time
+for about 15 minutes after the 4pm New York close). `daily` does all the steps
+below plus refreshing the Treasury rate, VIX term structure and earnings dates,
+and logs to `var/daily.log`. The rate, VIX and earnings data also refresh by
+themselves whenever the dashboard is open and the saved copy is over 12 hours old.
+
+Or run the steps yourself:
+
 Run these on weekdays after 4:30pm New York time:
 
 ```bash

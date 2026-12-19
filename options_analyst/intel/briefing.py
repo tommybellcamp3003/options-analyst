@@ -39,10 +39,22 @@ class Editor:
     def _regime(self, today: date) -> dict:
         try:
             h = self.provider.history("SPY", today - timedelta(days=420), today)
-            rg = detect_regime([b.close for b in h.bars], h.bars[-1].day)
-            return {"labels": rg.labels, "metrics": rg.metrics, "notes": rg.notes, "data_label": h.provenance.label}
+            vt = self._vix_term()
+            rg = detect_regime([b.close for b in h.bars], h.bars[-1].day, vix=vt.get("vix") if vt.get("available") else None)
+            return {"labels": rg.labels, "metrics": rg.metrics, "notes": rg.notes, "data_label": h.provenance.label,
+                    "vix_term": vt}
         except Exception as exc:  # noqa: BLE001
             return {"labels": ["UNCERTAIN"], "error": f"DATA UNAVAILABLE: {exc}"}
+
+    def _vix_term(self) -> dict:
+        from ..data.macro import live_allowed, vix_term_structure
+
+        if not live_allowed(self.data_mode):
+            return {"available": False}
+        try:
+            return vix_term_structure()
+        except Exception as exc:  # noqa: BLE001
+            return {"available": False, "note": f"DATA UNAVAILABLE: {exc}"}
 
     def _news(self, hours: int = 48) -> dict:
         items = self.archive.recent_news(now() - timedelta(hours=hours), limit=400)
@@ -190,6 +202,11 @@ def render_markdown(d: dict) -> str:
         L.append(f"- FACT: price {m.get('price')}, 50d avg {m.get('sma_fast')}, 200d avg {m.get('sma_slow')}, "
                  f"20d realized vol {m.get('realized_vol_20d')}, drawdown from 1y high {m.get('drawdown_from_1y_high')}")
     L += [f"- {r['error']}"] if r.get("error") else []
+    vt = r.get("vix_term") or {}
+    if vt.get("available"):
+        L.append(f"- FACT: VIX term structure {vt['as_of']}: 9-day {vt['vix9d']}, 30-day {vt['vix']}, "
+                 f"3-month {vt['vix3m']} ({vt['shape'].replace('_', ' ').lower()}) [Cboe]")
+        L.append(f"- READING: {vt['reading']}")
     L += ["", "## Scheduled events (next 14 days)"]
     L += [f"- FACT: {e['day']} {e['kind']} {e['symbol'] if e['symbol'] != '*' else '(market-wide)'} - {e['status'].lower()}"
           for e in d["events"]] or ["- None on file."]

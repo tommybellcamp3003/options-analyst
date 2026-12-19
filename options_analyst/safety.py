@@ -43,6 +43,9 @@ ALLOWED: dict[str, tuple[str, ...]] = {
     "rss.nytimes.com": ("/services/xml/rss/",),
     # Earnings dates (free key). Calendar endpoint only.
     "finnhub.io": ("/api/v1/calendar/earnings",),
+    # Free official files: Treasury yield curve (risk-free rate) and Cboe VIX history.
+    "home.treasury.gov": ("/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/",),
+    "cdn-api.cboe.com": ("/api/global/us_indices/daily_prices/",),
 }
 
 # Defence in depth: even on an allowed host these fragments are always blocked.
