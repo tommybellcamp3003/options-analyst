@@ -51,6 +51,7 @@ def open_when_ready(url: str, host: str, port: int, timeout: float = 60.0) -> th
                 webbrowser.open(url)
                 return
             time.sleep(0.3)
+        print(f"The dashboard is taking a while to start. Open {url} in your browser in a moment.")
 
     t = threading.Thread(target=_wait_and_open, daemon=True)
     t.start()

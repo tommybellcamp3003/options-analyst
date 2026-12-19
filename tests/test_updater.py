@@ -138,3 +138,20 @@ def test_temp_files_are_unique_per_process(tmp_path, monkeypatch):
     monkeypatch.setattr(updater.os, "replace", spy)
     run(tmp_path, SHA1, {"app.py": "v1"})
     assert any(f".{updater.os.getpid()}.torc-new" in s for s in seen)
+
+
+def test_failed_swap_puts_every_file_back(tmp_path, monkeypatch):
+    run(tmp_path, SHA1, {"a.py": "a1", "b.py": "b1"})
+    real_replace = updater.os.replace
+
+    def flaky(src, dst):
+        if str(src).endswith("b.py.%d.torc-new" % updater.os.getpid()):
+            raise PermissionError("file in use")
+        return real_replace(src, dst)
+
+    monkeypatch.setattr(updater.os, "replace", flaky)
+    assert run(tmp_path, SHA2, {"a.py": "a2", "b.py": "b2", "c.py": "c2"}) == "failed"
+    assert (tmp_path / "a.py").read_text() == "a1"
+    assert (tmp_path / "b.py").read_text() == "b1"
+    assert not (tmp_path / "c.py").exists()
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["a.py", "b.py", "var"]

@@ -91,34 +91,72 @@ def save_state(root: Path, state: dict) -> None:
 def apply_zip(root: Path, data: bytes, old_files: list[str]) -> tuple[list[str], int, int]:
     """Copy the ZIP's files over ``root``. Returns (files in new version, changed, removed).
 
-    Raises OSError if any file could not be written, after trying all of them,
-    so the caller does not record the update and tries again next start.
+    Either every changed file is replaced or none is: if any file cannot be
+    written, the old files are put back and OSError is raised, so the caller
+    does not record the update and tries again next start.
     """
     new_files: list[str] = []
-    changed = 0
-    errors: list[str] = []
-    with zipfile.ZipFile(io.BytesIO(data)) as zf:
-        for info in zf.infolist():
-            if info.is_dir():
-                continue
-            rel = safe_rel(info.filename)
-            if rel is None or is_protected(rel):
-                continue
-            new_files.append(rel)
-            body = zf.read(info)
-            dest = root / rel
+    staged: list[tuple[Path, Path]] = []  # (temp file, destination)
+    tag = f"{os.getpid()}.torc"
+
+    def discard(paths) -> None:
+        for p in paths:
             try:
+                p.unlink()
+            except OSError:
+                pass
+
+    # Step 1: write every changed file next to its destination. Nothing the app
+    # uses is touched yet, so a failure here leaves the installed version intact.
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as zf:
+            for info in zf.infolist():
+                if info.is_dir():
+                    continue
+                rel = safe_rel(info.filename)
+                if rel is None or is_protected(rel):
+                    continue
+                new_files.append(rel)
+                body = zf.read(info)
+                dest = root / rel
                 if dest.is_file() and dest.read_bytes() == body:
                     continue
                 dest.parent.mkdir(parents=True, exist_ok=True)
-                tmp = dest.with_name(f"{dest.name}.{os.getpid()}.torc-new")
+                tmp = dest.with_name(f"{dest.name}.{tag}-new")
                 tmp.write_bytes(body)
+                staged.append((tmp, dest))
                 if (info.external_attr >> 16) & stat.S_IXUSR and os.name != "nt":
                     tmp.chmod(0o755)
-                os.replace(tmp, dest)
-                changed += 1
-            except OSError as e:
-                errors.append(f"{rel}: {e}")
+    except OSError as e:
+        discard(t for t, _ in staged)
+        raise OSError(f"could not update: {e}") from e
+
+    # Step 2: swap the files in, keeping the old ones until all swaps worked,
+    # so a file that cannot be replaced (for example, open in another program)
+    # puts every earlier file back and the old version still runs as a whole.
+    done: list[tuple[Path, Path | None]] = []  # (destination, backup or None if it was new)
+    try:
+        for tmp, dest in staged:
+            backup = None
+            if dest.exists():
+                backup = dest.with_name(f"{dest.name}.{tag}-old")
+                os.replace(dest, backup)
+            done.append((dest, backup))
+            os.replace(tmp, dest)
+    except OSError as e:
+        for dest, backup in reversed(done):
+            try:
+                if backup is not None:
+                    os.replace(backup, dest)
+                elif dest.exists():
+                    dest.unlink()
+            except OSError:
+                pass
+        discard(t for t, _ in staged)
+        raise OSError(f"could not update: {e}") from e
+    discard(b for _, b in done if b is not None)
+    changed = len(staged)
+    errors: list[str] = []
 
     removed = 0
     keep = set(new_files)

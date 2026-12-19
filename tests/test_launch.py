@@ -42,3 +42,9 @@ def test_is_dashboard_false_for_non_http_listener():
         s.bind(("127.0.0.1", 0))
         s.listen()
         assert not launch.is_dashboard("127.0.0.1", s.getsockname()[1])
+
+
+def test_slow_start_tells_user_where_to_go(monkeypatch, capsys):
+    monkeypatch.setattr(launch, "port_in_use", lambda h, p: False)
+    launch.open_when_ready("http://127.0.0.1:8123", "127.0.0.1", 8123, timeout=0.05).join(2)
+    assert "http://127.0.0.1:8123" in capsys.readouterr().out
