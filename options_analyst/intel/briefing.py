@@ -61,12 +61,9 @@ class Editor:
 
         if not live_allowed(self.data_mode):
             return {}
-        try:
-            from ..data.positioning import cftc_positioning, finra_short_volume
+        from ..data.positioning import safe_positioning
 
-            return {"finra": finra_short_volume(self.universe), "cftc": cftc_positioning()}
-        except Exception as exc:  # noqa: BLE001
-            return {"error": f"DATA UNAVAILABLE: {exc}"}
+        return safe_positioning(self.universe)
 
     def _news(self, hours: int = 48) -> dict:
         items = self.archive.recent_news(now() - timedelta(hours=hours), limit=400)
@@ -219,6 +216,8 @@ def render_markdown(d: dict) -> str:
         L.append(f"- FACT: VIX term structure {vt['as_of']}: 9-day {vt['vix9d']}, 30-day {vt['vix']}, "
                  f"3-month {vt['vix3m']} ({vt['shape'].replace('_', ' ').lower()}) [Cboe]")
         L.append(f"- READING: {vt['reading']}")
+    elif vt.get("note"):
+        L.append(f"- VIX term structure: {vt['note']}")
     L += render_positioning(d.get("positioning") or {})
     L += ["", "## Scheduled events (next 14 days)"]
     L += [f"- FACT: {e['day']} {e['kind']} {e['symbol'] if e['symbol'] != '*' else '(market-wide)'} - {e['status'].lower()}"

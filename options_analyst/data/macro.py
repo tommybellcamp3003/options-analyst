@@ -21,6 +21,7 @@ from ..audit import audit
 from ..safety import SafeClient
 
 REFRESH_HOURS = 12
+RETRY_AFTER_FAILURE_MIN = 30
 RAW = Path("var/raw")
 TREASURY_URL = ("https://home.treasury.gov/resource-center/data-chart-center/interest-rates/"
                 "daily-treasury-rates.csv/{year}/all")
@@ -36,6 +37,10 @@ def _cached_text(kind: str, key: str, url: str, params: dict | None = None, tran
     newest = files[-1] if files else None
     if newest and time.time() - newest.stat().st_mtime < max_age_hours * 3600:
         return newest.read_text(encoding="utf-8"), datetime.fromtimestamp(newest.stat().st_mtime)
+    failed = d / ".last_failure"
+    if failed.exists() and time.time() - failed.stat().st_mtime < RETRY_AFTER_FAILURE_MIN * 60:
+        # The source was down moments ago: don't make every page load wait on it again.
+        return (newest.read_text(encoding="utf-8"), datetime.fromtimestamp(newest.stat().st_mtime)) if newest else None
     client = SafeClient(transport=transport)
     try:
         r = client.get(url, params=params)
@@ -49,6 +54,11 @@ def _cached_text(kind: str, key: str, url: str, params: dict | None = None, tran
         return text, datetime.now()
     except Exception as exc:  # noqa: BLE001 - a data outage must not break the app
         audit("macro.unavailable", {"kind": kind, "key": key, "reason": f"{type(exc).__name__}: {exc}"[:200]})
+        try:
+            d.mkdir(parents=True, exist_ok=True)
+            failed.touch()
+        except OSError:
+            pass
         if newest:  # stale copy beats nothing; callers see its date
             return newest.read_text(encoding="utf-8"), datetime.fromtimestamp(newest.stat().st_mtime)
         return None
@@ -67,9 +77,12 @@ def parse_treasury(text: str, column: str = "3 Mo") -> tuple[date, float] | None
         v = (row.get(column) or "").strip()
         if not v or not row.get("Date"):
             continue
-        d = _mdy(row["Date"])
+        try:
+            d, rate = _mdy(row["Date"]), float(v) / 100
+        except ValueError:
+            continue  # "N/A" or a malformed row: skip it
         if best is None or d > best[0]:
-            best = (d, float(v) / 100)
+            best = (d, rate)
     return best
 
 

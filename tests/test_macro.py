@@ -73,3 +73,20 @@ def test_allowlist_paths():
     check_url("GET", "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/2026/all")
     with pytest.raises(BlockedRequest):
         check_url("GET", "https://home.treasury.gov/admin")
+
+
+def test_treasury_skips_non_numeric_rows():
+    text = 'Date,"3 Mo"\n12/19/2026,N/A\n12/18/2026,4.42\n'
+    assert macro.parse_treasury(text) == (date(2026, 12, 18), pytest.approx(0.0442))
+
+
+def test_failure_backoff_skips_repeat_downloads(tmp_path):
+    calls = []
+
+    def h(req):
+        calls.append(1)
+        return httpx.Response(503)
+    t = httpx.MockTransport(h)
+    macro.cboe_series("VIX", transport=t, root=tmp_path)
+    macro.cboe_series("VIX", transport=t, root=tmp_path)
+    assert len(calls) == 1

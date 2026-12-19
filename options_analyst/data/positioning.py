@@ -51,8 +51,12 @@ def _finra_day(d: date, symbols: set[str], client: SafeClient, root: Path) -> di
     not yet published) are remembered for 12 hours so they aren't re-asked."""
     f = root / "finra" / f"{d:%Y%m%d}.json"
     miss = root / "finra" / f"{d:%Y%m%d}.missing"
+    cached = {"symbols": [], "rows": {}}
     if f.exists():
-        cached = json.loads(f.read_text())
+        try:
+            cached = json.loads(f.read_text())
+        except ValueError:
+            cached = {"symbols": [], "rows": {}}
         if symbols <= set(cached["symbols"]):
             return {k: v for k, v in cached["rows"].items() if k in symbols}
     if miss.exists() and time.time() - miss.stat().st_mtime < REFRESH_HOURS * 3600:
@@ -63,7 +67,8 @@ def _finra_day(d: date, symbols: set[str], client: SafeClient, root: Path) -> di
         miss.write_text(str(r.status_code))
         return None
     rows = parse_finra(r.text, symbols)
-    f.write_text(json.dumps({"symbols": sorted(symbols), "rows": rows}))
+    merged_rows = {**cached["rows"], **rows}  # keep symbols cached by earlier calls
+    f.write_text(json.dumps({"symbols": sorted(set(cached["symbols"]) | symbols), "rows": merged_rows}))
     return rows
 
 
@@ -78,12 +83,15 @@ def finra_short_volume(symbols: list[str], today: date | None = None, transport=
         d = today
         while len(days) < FINRA_DAYS + 1 and (today - d).days < 25:
             if d.weekday() < 5:
-                rows = _finra_day(d, want, client, root)
+                try:
+                    rows = _finra_day(d, want, client, root)
+                except Exception as exc:  # noqa: BLE001 - one bad day must not drop the others
+                    audit("positioning.unavailable", {"source": "finra", "day": d.isoformat(),
+                                                      "reason": f"{type(exc).__name__}: {exc}"[:200]})
+                    rows = None
                 if rows:
                     days.append((d, rows))
             d -= timedelta(days=1)
-    except Exception as exc:  # noqa: BLE001
-        audit("positioning.unavailable", {"source": "finra", "reason": f"{type(exc).__name__}: {exc}"[:200]})
     finally:
         client.close()
     if not days:
@@ -152,7 +160,10 @@ def cftc_positioning(transport=None, root: Path | None = None) -> dict:
                 r = client.get(CFTC_URL, params={"cftc_contract_market_code": code,
                                                  "$order": "report_date_as_yyyy_mm_dd DESC", "$limit": "52"})
                 r.raise_for_status()
-                data[sym] = r.json()
+                rows = r.json()
+                if not isinstance(rows, list) or not all(isinstance(x, dict) for x in rows):
+                    raise ValueError("unexpected CFTC response shape")
+                data[sym] = rows
             f.parent.mkdir(parents=True, exist_ok=True)
             f.write_text(json.dumps(data))
         except Exception as exc:  # noqa: BLE001
@@ -164,10 +175,25 @@ def cftc_positioning(transport=None, root: Path | None = None) -> dict:
         return {"available": False, "note": "DATA UNAVAILABLE: CFTC report could not be downloaded"}
     out = []
     for sym, (code, name) in CFTC_CONTRACTS.items():
-        s = summarize_cftc(data.get(sym) or [])
+        rows = data.get(sym) if isinstance(data, dict) else None
+        try:
+            s = summarize_cftc(rows if isinstance(rows, list) else [])
+        except (KeyError, TypeError, AttributeError):
+            s = None
         if s:
             out.append({"symbol": sym, "contract": name} | s)
     return {"available": bool(out), "rows": out,
             "source": "CFTC Traders in Financial Futures (futures only), weekly",
             "note": "Leveraged funds = hedge funds and CTAs; asset managers = pensions and mutual funds. "
                     "Reported Friday for the prior Tuesday."}
+
+
+def safe_positioning(universe: list[str]) -> dict:
+    """Both sources, each isolated: one failing never hides the other."""
+    out = {}
+    for key, fn in (("finra", lambda: finra_short_volume(universe)), ("cftc", cftc_positioning)):
+        try:
+            out[key] = fn()
+        except Exception as exc:  # noqa: BLE001
+            out[key] = {"available": False, "note": f"DATA UNAVAILABLE: {type(exc).__name__}: {exc}"}
+    return out

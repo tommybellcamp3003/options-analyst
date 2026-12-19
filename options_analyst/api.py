@@ -229,9 +229,9 @@ def positioning():
     if not live_allowed(s.data_mode):
         return {"finra": {"available": False, "note": "Not loaded in synthetic demo mode"},
                 "cftc": {"available": False, "note": "Not loaded in synthetic demo mode"}}
-    from .data.positioning import cftc_positioning, finra_short_volume
+    from .data.positioning import safe_positioning
 
-    return {"finra": finra_short_volume(s.universe), "cftc": cftc_positioning()}
+    return safe_positioning(s.universe)
 
 
 @app.get("/api/events")

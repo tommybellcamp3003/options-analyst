@@ -64,14 +64,12 @@ def _daily() -> int:
         steps["vix_term"] = vt.get("shape") or vt.get("note", "")
     except Exception as exc:  # noqa: BLE001
         steps["vix_term"] = f"FAILED: {exc}"
-    try:
-        from .data.positioning import cftc_positioning, finra_short_volume
+    from .data.positioning import safe_positioning
 
-        fr, cf = finra_short_volume(s.universe), cftc_positioning()
-        steps["finra"] = fr.get("as_of") or fr.get("note", "")
-        steps["cftc"] = (cf["rows"][0]["report_date"] if cf.get("rows") else cf.get("note", ""))
-    except Exception as exc:  # noqa: BLE001
-        steps["positioning"] = f"FAILED: {exc}"
+    pos = safe_positioning(s.universe)
+    fr, cf = pos["finra"], pos["cftc"]
+    steps["finra"] = fr.get("as_of") or fr.get("note", "")
+    steps["cftc"] = cf["rows"][0]["report_date"] if cf.get("rows") else cf.get("note", "")
     for cmd in (["record"], ["probation"], ["news"], ["briefing"]):
         try:
             code = main(cmd)
