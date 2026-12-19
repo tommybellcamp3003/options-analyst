@@ -59,6 +59,7 @@ label{font-size:11px;color:var(--muted);display:block;margin-bottom:2px}
 ul.tight{margin:4px 0;padding-left:18px}p{margin:6px 0}
 details summary{cursor:pointer}
 ::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:var(--line);border-radius:5px}::-webkit-scrollbar-track{background:transparent}
+#journal td.n{white-space:nowrap}
 </style>
 </head>
 <body>
@@ -162,18 +163,79 @@ details summary{cursor:pointer}
   <div class="card" style="margin-top:14px"><div id="bview" class="muted">No briefing selected.</div></div>
 </section>
 
+<section id="journal">
+  <div class="card">
+    <div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap">
+      <div style="min-width:170px"><label>Showing</label><select id="jr-view" onchange="LOAD.journal()"></select></div>
+      <button class="btn" onclick="jrDownload()">Download this view (.xlsx)</button>
+      <button class="btn ghost" onclick="location.href='/api/journal/excel/master'">Download Master (.xlsx)</button>
+      <button class="btn ghost" onclick="jrRebuild(this)">Rebuild Excel files</button>
+      <span id="jr-msg" class="muted"></span>
+    </div>
+    <p class="muted" style="margin:8px 0 0">Your own trades, one Excel workbook per pod plus a Master workbook with every pod. The files are rebuilt after every change (saved in <code>var/journal/</code>), so make changes here, not in Excel. Totals count a trade on the day it was closed.</p>
+  </div>
+  <div class="grid g4" id="jr-tiles" style="margin-top:14px"></div>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card"><h3>Log a trade</h3>
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px">
+        <div><label>Pod</label><input id="jf-pod" list="jr-pods" value="Main"><datalist id="jr-pods"></datalist></div>
+        <div><label>Ticker</label><input id="jf-ticker" placeholder="NVDA"></div>
+        <div><label>Call / put</label><select id="jf-kind"><option value="call">Call</option><option value="put">Put</option></select></div>
+        <div><label>Bought / sold</label><select id="jf-side"><option value="long">Bought (long)</option><option value="short">Sold (short)</option></select></div>
+        <div><label>Strike</label><input id="jf-strike" type="number" step="0.5"></div>
+        <div><label>Expiration</label><input id="jf-expiry" type="date"></div>
+        <div><label>Entry date &amp; time</label><input id="jf-entry_at" type="datetime-local"></div>
+        <div><label>Entry price (per share)</label><input id="jf-entry_price" type="number" step="0.01"></div>
+        <div><label># Contracts</label><input id="jf-contracts" type="number" min="1" value="1"></div>
+        <div><label>Delta at entry</label><input id="jf-delta_entry" type="number" step="0.01" placeholder="auto if today"></div>
+        <div><label>IV at entry %</label><input id="jf-iv_entry" type="number" step="0.1" placeholder="auto if today"></div>
+        <div><label>Planned stop</label><input id="jf-planned_stop" type="number" step="0.01"></div>
+        <div><label>Planned target</label><input id="jf-planned_target" type="number" step="0.01"></div>
+        <div><label>Setup type</label><input id="jf-setup_type" list="jr-setups" placeholder="Breakout"><datalist id="jr-setups"><option>Breakout</option><option>Pullback in uptrend</option><option>Breakdown</option><option>Rally fade</option><option>Earnings</option></datalist></div>
+        <div><label>App grade</label><select id="jf-app_grade"><option value="">—</option><option>A+</option><option>A</option><option>A-</option><option>B+</option><option>B</option><option>B-</option><option>C+</option><option>C</option><option>C-</option><option>D</option><option>F</option></select></div>
+        <div><label>Fees $</label><input id="jf-fees" type="number" step="0.01" placeholder="0"></div>
+      </div>
+      <details style="margin-top:8px"><summary class="muted">Already closed? Add the exit too</summary>
+        <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:6px">
+          <div><label>Exit date &amp; time</label><input id="jf-exit_at" type="datetime-local"></div>
+          <div><label>Exit price</label><input id="jf-exit_price" type="number" step="0.01"></div>
+          <div><label>Followed plan?</label><select id="jf-followed_plan"><option value="">—</option><option value="true">Yes</option><option value="false">No</option></select></div>
+          <div><label>Rules broken (separate with ;)</label><input id="jf-rules_broken" placeholder="Moved stop; Sized too big"></div>
+        </div></details>
+      <div style="margin-top:6px"><label>Notes</label><input id="jf-notes" placeholder="Why I took it"></div>
+      <div style="margin-top:10px"><button class="btn" onclick="jrAdd(this)">Save trade</button> <span id="jf-msg"></span></div>
+    </div>
+    <div class="card"><h3>Pods</h3><div id="jr-podtab"></div>
+      <div class="grid" style="grid-template-columns:2fr 1fr auto;gap:8px;align-items:end;margin-top:10px">
+        <div><label>Pod name</label><input id="jp-name" placeholder="Swing"></div>
+        <div><label>Starting balance $</label><input id="jp-bal" type="number" step="100" placeholder="10000"></div>
+        <button class="btn ghost" onclick="jrPod()">Add / update pod</button>
+      </div>
+      <p class="muted">A pod is a separate group of trades with its own balance and its own workbook. The Master adds them all up.</p>
+    </div>
+  </div>
+  <div class="card" style="margin-top:14px"><h3>Open trades</h3><div id="jr-open"></div></div>
+  <div class="card" style="margin-top:14px"><h3>Closed trades</h3><div id="jr-closed"></div></div>
+  <div class="card" style="margin-top:14px"><h3>Weekly</h3><div id="jr-week"></div></div>
+  <div class="card" style="margin-top:14px"><h3>Monthly</h3><div id="jr-month"></div></div>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card"><h3>Which setups make money (all time)</h3><div id="jr-setups-t"></div></div>
+    <div class="card"><h3>Rules broken and what it cost (all time)</h3><div id="jr-rules"></div></div>
+  </div>
+</section>
+
 <section id="paper"><div class="grid g2" id="pf"></div></section>
 <section id="events"><div class="card"><h3>Events calendar</h3><div id="ev"></div></div></section>
 <section id="audit"><div class="card"><h3>Audit log (append-only)</h3><div id="au"></div></div></section>
 </main>
 
 <script>
-const TABS=[["command","Command Center"],["watchlist","Watchlist"],["ideas","Trade Ideas"],["lab","Strategy Lab"],["ledger","Winners / Losers"],["intel","Market Intelligence"],["brief","Morning Briefing"],["calc","Options Calculator"],["paper","Paper Portfolios"],["events","Events"],["audit","Audit"]];
+const TABS=[["command","Command Center"],["journal","Trading Journal"],["watchlist","Watchlist"],["ideas","Trade Ideas"],["lab","Strategy Lab"],["ledger","Winners / Losers"],["intel","Market Intelligence"],["brief","Morning Briefing"],["calc","Options Calculator"],["paper","Paper Portfolios"],["events","Events"],["audit","Audit"]];
 const $=s=>document.querySelector(s), fmt=(x,d=2)=>x==null?'—':Number(x).toLocaleString(undefined,{minimumFractionDigits:d,maximumFractionDigits:d});
 const money=x=>x==null?'—':(x<0?'−$':'$')+fmt(Math.abs(x)), pct=x=>x==null?'—':(x*100).toFixed(2)+'%', esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 async function j(u,o){const r=await fetch(u,o);const b=await r.json().catch(()=>({}));if(!r.ok)throw b;return b}
 function show(id){document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===id));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===id));location.hash=id;LOAD[id]&&LOAD[id]()}
-const KEYS='1234567890-';
+const KEYS='1234567890-=';
 $('#nav').innerHTML=TABS.map(([k,v],i)=>`<button data-t="${k}" onclick="show('${k}')" title="Shortcut: ${KEYS[i]}"><kbd>${KEYS[i]}</kbd>${v}</button>`).join('');
 document.addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const i=KEYS.indexOf(e.key);if(i>=0&&TABS[i])show(TABS[i][0])});
 const THEMES=['graphite','black','lightgray'];let th=localStorage.getItem('oa-theme');if(!THEMES.includes(th))th='graphite';document.documentElement.dataset.theme=th;$('#theme').value=th;
@@ -328,6 +390,42 @@ Object.assign(LOAD,{
   $('#wl-ledger').innerHTML=`<div class="card muted">Permanent, append-only record of every hypothesis, variant, test and decision. Failed ideas are never deleted, and a renamed copy of a failed rule is automatically refused.</div>`+
    sec('Winners: approved',L.winners,'None yet. That is normal: most ideas should fail.')+sec('In progress',L.in_progress,'None')+sec('Losers: rejected / retired',L.losers,'None yet')}
 });
+
+// ------------------------------------------------------------ trading journal
+const jrPnl=x=>x==null?'—':`<span class="${x>0?'good':x<0?'bad':''}">${money(x)}</span>`;
+const jrDt=s=>s?String(s).slice(0,16).replace('T',' '):'—';
+const nowLocal=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16)};
+function jrPeriodTable(rows){if(!rows.length)return '<div class="muted">No closed trades yet.</div>';
+ return `<table><tr><th>Period</th><th class="n">Trades</th><th class="n">Win rate</th><th class="n">P/L</th><th class="n">Balance</th><th class="n">Avg win / loss</th><th class="n">Drawdown</th><th>Best setup</th><th class="n">Rules cost</th></tr>${rows.slice().reverse().map(p=>`<tr><td>${esc(p.period)}</td><td class="n">${p.trades}</td><td class="n">${pct(p.win_rate)}</td><td class="n">${jrPnl(p.total_pnl)}</td><td class="n">${money(p.ending_balance)}</td><td class="n">${money(p.avg_winner)} / ${money(p.avg_loser)}</td><td class="n">${money(p.drawdown.drop)}</td><td>${esc(p.best_setup||'—')}</td><td class="n">${money(p.rules_cost)}</td></tr>`).join('')}</table>`}
+LOAD.journal=async()=>{const sel=$('#jr-view'),cur=sel.value;const pods=await j('/api/journal/pods');
+ sel.innerHTML='<option value="">All pods (Master)</option>'+pods.map(p=>`<option value="${esc(p.pod)}">${esc(p.pod)}</option>`).join('');sel.value=pods.some(p=>p.pod===cur)?cur:'';
+ $('#jr-pods').innerHTML=pods.map(p=>`<option value="${esc(p.pod)}">`).join('');if(sel.value)$('#jf-pod').value=sel.value;
+ if(!$('#jf-entry_at').value)$('#jf-entry_at').value=nowLocal();
+ const q=sel.value?`?pod=${encodeURIComponent(sel.value)}`:'';const [S,T]=await Promise.all([j('/api/journal/summary'+q),j('/api/journal/trades'+q)]);const a=S.all_time;
+ $('#jr-tiles').innerHTML=[["Balance",money(S.current_balance),`started at ${money(S.starting_balance)}`],["Total P/L",jrPnl(a.total_pnl),`${a.trades} closed · ${S.open_trades} open`],["Win rate",pct(a.win_rate),`${a.winners} winners / ${a.trades} trades`],["Avg winner vs loser",a.win_loss_ratio==null?'—':a.win_loss_ratio+'×',`${money(a.avg_winner)} vs ${money(a.avg_loser)} (want > 1.0×)`],["Biggest drawdown",money(a.drawdown.drop),a.drawdown.drop_pct?pct(a.drawdown.drop_pct)+' from a high':'from a high'],["Best setup",esc(a.best_setup||'—'),a.worst_setup?'Worst: '+esc(a.worst_setup):''],["Broken rules cost",money(a.rules_cost),`${a.rules_broken} times · plan followed ${a.plan_followed}/${a.plan_answered}`]]
+  .map(([h,b,c])=>`<div class="card"><h3>${h}</h3><div class="big">${b}</div><div class="muted">${c}</div></div>`).join('');
+ $('#jr-podtab').innerHTML=pods.length?`<table><tr><th>Pod</th><th class="n">Start</th><th class="n">Balance</th><th class="n">P/L</th><th class="n">Trades</th><th class="n">Win rate</th><th></th></tr>${pods.map(p=>`<tr><td>${esc(p.pod)}</td><td class="n">${money(p.starting_balance)}</td><td class="n">${money(p.balance)}</td><td class="n">${jrPnl(p.total_pnl)}</td><td class="n">${p.trades}${p.open_trades?` (+${p.open_trades} open)`:''}</td><td class="n">${pct(p.win_rate)}</td><td><a href="/api/journal/excel/pod/${encodeURIComponent(p.pod)}">.xlsx</a></td></tr>`).join('')}</table>`:'<div class="muted">No pods yet. Saving your first trade creates the "Main" pod.</div>';
+ const pc=!sel.value?'<th>Pod</th>':'';const pd=t=>!sel.value?`<td>${esc(t.pod)}</td>`:'';
+ const contract=t=>`<b>${esc(t.ticker)}</b> ${t.strike} ${t.kind} ${esc(t.expiry)}${t.side==='short'?' <span class="chip">sold</span>':''}`;
+ const open=T.filter(t=>t.status==='open'),closed=T.filter(t=>t.status==='closed').reverse();
+ $('#jr-open').innerHTML=open.length?`<table><tr>${pc}<th>Contract</th><th>Entered</th><th class="n">Entry</th><th class="n">Qty</th><th class="n">Stop / target</th><th>Setup</th><th>Grade</th><th>Close it</th></tr>${open.map(t=>`<tr>${pd(t)}<td>${contract(t)}</td><td>${jrDt(t.entry_at)}</td><td class="n">${fmt(t.entry_price)}</td><td class="n">${t.contracts}</td><td class="n">${fmt(t.planned_stop)} / ${fmt(t.planned_target)}</td><td>${esc(t.setup_type||'')}</td><td>${esc(t.app_grade||'')}</td>
+  <td><div style="display:flex;gap:4px;flex-wrap:wrap"><input id="jx-p${t.id}" type="number" step="0.01" placeholder="exit price" style="width:95px"><input id="jx-d${t.id}" type="datetime-local" value="${nowLocal()}" style="width:180px"><select id="jx-f${t.id}" style="width:110px"><option value="">plan?</option><option value="true">followed</option><option value="false">broke plan</option></select><input id="jx-r${t.id}" placeholder="rules broken" style="width:130px"><button class="btn" onclick="jrClose(${t.id},this)">Close</button></div></td></tr>`).join('')}</table>`:'<div class="muted">No open trades.</div>';
+ $('#jr-closed').innerHTML=closed.length?`<table><tr>${pc}<th>Contract</th><th>Entered → exited</th><th class="n">Entry → exit</th><th class="n">Qty</th><th class="n">P/L</th><th class="n">P/L %</th><th class="n">Delta / IV</th><th>Setup</th><th>Grade</th><th>Held</th><th>Plan</th><th>Rules broken</th><th></th></tr>${closed.map(t=>`<tr>${pd(t)}<td>${contract(t)}</td><td>${jrDt(t.entry_at)} → ${jrDt(t.exit_at)}</td><td class="n">${fmt(t.entry_price)} → ${fmt(t.exit_price)}</td><td class="n">${t.contracts}</td><td class="n">${jrPnl(t.pnl)}</td><td class="n">${pct(t.pnl_pct)}</td><td class="n">${t.delta_entry==null?'—':fmt(t.delta_entry)} / ${t.iv_entry==null?'—':pct(t.iv_entry)}</td><td>${esc(t.setup_type||'')}</td><td>${esc(t.app_grade||'')}</td><td>${esc(t.held)}</td><td>${t.followed_plan==null?'—':t.followed_plan?'<span class="good">Y</span>':'<span class="bad">N</span>'}</td><td class="muted">${esc(t.rules_broken.join('; '))}${t.rule_cost_effective?` (${money(t.rule_cost_effective)})`:''}</td><td><button class="btn ghost" title="Delete this trade" onclick="jrDel(${t.id})">×</button></td></tr>`).join('')}</table>`:'<div class="muted">No closed trades yet.</div>';
+ $('#jr-week').innerHTML=jrPeriodTable(S.weekly.map(p=>({...p,period:'Week of '+p.period})));$('#jr-month').innerHTML=jrPeriodTable(S.monthly);
+ $('#jr-setups-t').innerHTML=a.setups.length?`<table><tr><th>Setup</th><th class="n">Trades</th><th class="n">Winners</th><th class="n">Win rate</th><th class="n">Total P/L</th><th class="n">Avg grade</th></tr>${a.setups.map(x=>`<tr><td>${esc(x.setup)}</td><td class="n">${x.trades}</td><td class="n">${x.winners}</td><td class="n">${pct(x.win_rate)}</td><td class="n">${jrPnl(x.total_pnl)}</td><td class="n">${esc(x.avg_grade||'—')}</td></tr>`).join('')}</table>`:'<div class="muted">No closed trades yet.</div>';
+ $('#jr-rules').innerHTML=a.rules.length?`<table><tr><th>Rule broken</th><th class="n">Times</th><th class="n">Cost</th></tr>${a.rules.map(x=>`<tr><td>${esc(x.rule)}</td><td class="n">${x.times}</td><td class="n bad">${money(x.cost)}</td></tr>`).join('')}<tr><td><b>Total</b></td><td class="n">${a.rules_broken}</td><td class="n bad"><b>${money(a.rules_cost)}</b></td></tr></table>`:'<div class="muted">No broken rules logged. Nice.</div>'};
+const jrErr=e=>typeof e?.detail==='string'?e.detail:Array.isArray(e?.detail)?e.detail.map(d=>(d.loc||[]).slice(-1)[0]+': '+d.msg).join('; '):'Something went wrong';
+async function jrAdd(b){const F=['pod','ticker','kind','side','strike','expiry','entry_at','entry_price','contracts','delta_entry','iv_entry','planned_stop','planned_target','setup_type','app_grade','fees','exit_at','exit_price','followed_plan','rules_broken','notes'];
+ const body={};F.forEach(f=>{const v=$('#jf-'+f).value.trim();if(v!=='')body[f]=f==='followed_plan'?v==='true':v});if(body.iv_entry!=null){body.iv_entry_pct=Number(body.iv_entry);delete body.iv_entry}
+ b.disabled=true;$('#jf-msg').textContent='Saving…';try{const t=await post('/api/journal/trades',body);$('#jf-msg').innerHTML=`<span class="good">Saved #${t.id}${t.greeks_source&&t.greeks_source.startsWith('chain')?' (delta and IV read from the chain)':''}.</span>`;
+  ['ticker','strike','entry_price','delta_entry','iv_entry','planned_stop','planned_target','fees','exit_at','exit_price','followed_plan','rules_broken','notes'].forEach(f=>$('#jf-'+f).value='');$('#jf-entry_at').value=nowLocal();LOAD.journal()}
+ catch(e){$('#jf-msg').innerHTML=`<span class="bad">${esc(jrErr(e))}</span>`}finally{b.disabled=false}}
+async function jrClose(id,b){const p=$('#jx-p'+id).value;if(p===''){$('#jx-p'+id).focus();return}const body={exit_price:Number(p),exit_at:$('#jx-d'+id).value||null};const f=$('#jx-f'+id).value;if(f)body.followed_plan=f==='true';const r=$('#jx-r'+id).value.trim();if(r)body.rules_broken=r;
+ b.disabled=true;try{await post(`/api/journal/trades/${id}/close`,body);LOAD.journal()}catch(e){$('#jr-msg').innerHTML=`<span class="bad">${esc(jrErr(e))}</span>`;b.disabled=false}}
+async function jrDel(id){if(!confirm('Delete trade #'+id+'? This removes it from the journal and the Excel files.'))return;try{await post('/api/journal/trades/'+id+'/delete')}catch(e){$('#jr-msg').innerHTML=`<span class="bad">${esc(jrErr(e))}</span>`}LOAD.journal()}
+async function jrPod(){const name=$('#jp-name').value.trim();if(!name)return;const bal=$('#jp-bal').value;try{await post('/api/journal/pods',{name,starting_balance:bal?Number(bal):null});$('#jp-name').value='';$('#jp-bal').value='';LOAD.journal()}catch(e){$('#jr-msg').innerHTML=`<span class="bad">${esc(jrErr(e))}</span>`}}
+async function jrRebuild(b){b.disabled=true;try{const r=await post('/api/journal/export');const n=Object.keys(r.files).length,e=Object.values(r.errors);$('#jr-msg').innerHTML=e.length?`<span class="bad">${esc(e.join(' '))}</span>`:`<span class="good">Rebuilt ${n} workbook${n===1?'':'s'}.</span>`}catch(e){$('#jr-msg').innerHTML=`<span class="bad">${esc(jrErr(e))}</span>`}finally{b.disabled=false}}
+function jrDownload(){const v=$('#jr-view').value;location.href=v?'/api/journal/excel/pod/'+encodeURIComponent(v):'/api/journal/excel/master'}
 preset('bcs');boot();
 </script>
 </body>

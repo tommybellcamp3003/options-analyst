@@ -500,6 +500,143 @@ def intel_briefing_get(bid: int):
     return _iso([b])[0]
 
 
+# ---------------------------------------------------------- trading journal
+from .journal import Journal, JournalError  # noqa: E402
+
+
+@lru_cache
+def journal() -> Journal:
+    c = ctx()
+    return Journal(c["store"], provider=c["provider"])
+
+
+class PodIn(BaseModel):
+    name: str
+    starting_balance: float | None = Field(default=None, gt=0, le=100_000_000)
+    note: str | None = Field(default=None, max_length=500)
+
+
+class TradeIn(BaseModel):
+    """All fields optional so the same model serves add (required ones are
+    checked by the journal) and partial edits."""
+    pod: str | None = None
+    ticker: str | None = None
+    kind: str | None = None
+    side: str | None = None
+    strike: float | None = None
+    expiry: str | None = None
+    entry_at: str | None = None
+    entry_price: float | None = None
+    contracts: int | None = None
+    exit_at: str | None = None
+    exit_price: float | None = None
+    fees: float | None = None
+    delta_entry: float | None = None
+    iv_entry: float | None = None
+    iv_entry_pct: float | None = None  # always a percent (32 = 32%); the dashboard sends this
+    planned_stop: float | None = None
+    planned_target: float | None = None
+    followed_plan: bool | None = None
+    setup_type: str | None = Field(default=None, max_length=64)
+    app_grade: str | None = Field(default=None, max_length=8)
+    rules_broken: list[str] | str | None = None
+    rule_cost: float | None = None
+    notes: str | None = Field(default=None, max_length=2000)
+
+
+class CloseIn(BaseModel):
+    exit_price: float = Field(ge=0)
+    exit_at: str | None = None
+    followed_plan: bool | None = None
+    rules_broken: list[str] | str | None = None
+    rule_cost: float | None = None
+    notes: str | None = Field(default=None, max_length=2000)
+
+
+def _jcall(fn, *a, **k):
+    try:
+        return fn(*a, **k)
+    except JournalError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except KeyError as exc:
+        raise HTTPException(404, f"Not found: {exc.args[0]}") from exc
+
+
+def _jiso(x):
+    if isinstance(x, dict):
+        return {k: _jiso(v) for k, v in x.items()}
+    if isinstance(x, list):
+        return [_jiso(v) for v in x]
+    return x.isoformat() if hasattr(x, "isoformat") else x
+
+
+@app.get("/api/journal/pods")
+def journal_pods():
+    return _jiso(journal().summary(None)["pods"])
+
+
+@app.post("/api/journal/pods")
+def journal_pod_save(body: PodIn):
+    p = _jcall(journal().set_pod, body.name, body.starting_balance, body.note)
+    return _jiso(p) | {"export": journal().export()}
+
+
+@app.get("/api/journal/trades")
+def journal_trades(pod: str | None = None):
+    return _jiso(journal().trades(pod))
+
+
+@app.post("/api/journal/trades")
+def journal_add(body: TradeIn):
+    return _jiso(_jcall(journal().add_trade, body.model_dump(exclude_none=True)))
+
+
+@app.post("/api/journal/trades/{tid}/edit")
+def journal_edit(tid: int, body: TradeIn):
+    return _jiso(_jcall(journal().update_trade, tid, body.model_dump(exclude_unset=True)))
+
+
+@app.post("/api/journal/trades/{tid}/close")
+def journal_close(tid: int, body: CloseIn):
+    extra = body.model_dump(exclude_none=True, exclude={"exit_price", "exit_at"})
+    return _jiso(_jcall(journal().close_trade, tid, body.exit_price, body.exit_at, **extra))
+
+
+@app.post("/api/journal/trades/{tid}/delete")
+def journal_delete(tid: int):
+    _jcall(journal().delete_trade, tid)
+    return {"ok": True}
+
+
+@app.get("/api/journal/summary")
+def journal_summary(pod: str | None = None):
+    return _jiso(_jcall(journal().summary, pod))
+
+
+@app.post("/api/journal/export")
+def journal_export():
+    return journal().export()
+
+
+@app.get("/api/journal/excel/master")
+def journal_excel_master():
+    j = journal()
+    j.export()
+    return FileResponse(j.master_path(), filename="Trading Journal - Master.xlsx",
+                        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+
+@app.get("/api/journal/excel/pod/{pod}")
+def journal_excel_pod(pod: str):
+    j = journal()
+    p = j.pod(pod)
+    if p is None:
+        raise HTTPException(404, "No such pod")
+    j.export()
+    return FileResponse(j.pod_path(p["name"]), filename=f"Trading Journal - {p['name']}.xlsx",
+                        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+
 @app.get("/")
 def index():
     return FileResponse(WEB / "index.html")

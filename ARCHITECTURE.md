@@ -31,6 +31,7 @@ options_analyst/
     registry.py      Versions, experiments, append-only ledger, state machine, holdout lock
     pipeline.py      CIO pipeline: dev grid, walk-forward, Refiner, OOS, holdout
     live.py          Paper probation, owner approval, Setup Scanner, Why Explainer
+  journal/           Trading Journal: pods + trades (book.py), pure stats (stats.py), Excel writer (excel.py)
   cli.py             Command line (record, lab, holdout, probation, approve, scan, ledger)
   api.py             FastAPI routes
   web/index.html     Minimal dashboard (no build step, no third-party scripts)

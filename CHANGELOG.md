@@ -42,3 +42,10 @@
 - Briefing now opens with **Top stories**, **Market moves** (with a "vs usual swing" measure), **What to watch** (FOMC, CPI, jobs, monthly/quarterly options expiration, earnings, each with a plain-English note on what it usually means for option prices), **Worth a look today** (rule-based readings) and **News by ticker**.
 - Two editions: **Today** (last 24h of news, 72h on Mondays; events through the next trading day) and **This week** (last 7 days; next 7 days).
 - Dashboard: Today / This week choice, collects fresh news before building, clickable headline links, Download (.md). API `POST /api/intel/briefing?scope=day|week&collect_news=true`; CLI `briefing --week --collect`.
+
+## 0.4.0 - 2026-12-19 - Trading Journal
+- Trading Journal tab: log, close, edit and delete your own option trades, grouped into pods with their own starting balances.
+- Per-trade fields: date, ticker, call/put, side, strike, expiration, entry/exit price, contracts, fees, P/L $ and %, delta and IV at entry (read from the chain when logged the same day), planned stop and target, plan followed, setup type, app grade, time held, rules broken and their cost.
+- Excel workbooks rebuilt after every change: one per pod and a Master with daily P&L by pod. Sheets: Summary, Trade Log, Daily, Weekly, Monthly, Setups, Rules Broken.
+- Weekly/monthly totals: P/L, running balance, win rate, average winner vs loser, biggest drawdown, best/worst setup, rules broken and cost.
+- API under /api/journal, CLI `journal` command, openpyxl dependency.

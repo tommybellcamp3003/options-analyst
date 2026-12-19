@@ -101,6 +101,39 @@ Other commands: `lab` (run the Strategy Lab), `ledger`, `scan`, `features`,
 `holdout --version N --i-am-the-owner`, `request-approval --version N`,
 `approve|reject --version N --note "..." --i-am-the-owner`. All are also buttons on the dashboard.
 
+## Trading Journal (plain English)
+
+The **Trading Journal** tab is where you log your own option trades (the app
+still never places orders). Each trade belongs to a **pod**: a separate group
+of trades with its own starting balance, for example "Swing" or "Earnings".
+The first trade you save creates a pod called "Main"; add more pods and set
+each starting balance in the Pods box.
+
+For every trade it keeps: date, ticker, call or put, bought or sold, strike,
+expiration, entry price, exit price, number of contracts, fees, P/L in dollars
+and %, delta and IV when you entered, planned stop and target, whether you
+followed the plan, setup type, the grade you gave it, how long you held it,
+any rules you broke and what that cost. If you log a trade on the day you
+enter it and leave delta/IV blank, they are read from the option chain.
+
+Every change rebuilds the Excel files in `var/journal/`:
+
+- `pods/<Pod>.xlsx`: one workbook per pod.
+- `Master.xlsx`: every pod together, with a Daily P&L sheet that shows each
+  pod's P/L and the total for each day.
+
+Each workbook has Summary, Trade Log, Daily, Weekly, Monthly, Setups and
+Rules Broken sheets. Weekly and monthly rows show total P/L, starting and
+ending balance, win rate, average winner vs average loser, biggest drawdown,
+best and worst setup, rules broken and what they cost. Trades count on the
+day they were closed. Download any workbook from the tab. Make changes in the
+app, not in Excel: the files are rebuilt from the app's database.
+
+Command line: `python -m options_analyst.cli journal add|close|list|summary|pod|export`
+(see `python -m options_analyst.cli --help`). Settings: `OA_JOURNAL_DIR`
+(default `var/journal`) and `OA_JOURNAL_START_BALANCE` (default starting
+balance for a new pod, 10000).
+
 ## Market Intelligence (Phase 3, plain English)
 
 Two new dashboard tabs:
