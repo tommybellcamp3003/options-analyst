@@ -85,7 +85,8 @@ powershell -ExecutionPolicy Bypass -File scripts\schedule_daily_windows.ps1 -Tim
 
 That runs `python -m options_analyst.cli daily` every weekday (use your local time
 for about 15 minutes after the 4pm New York close). `daily` does all the steps
-below plus refreshing the Treasury rate, VIX term structure and earnings dates,
+below plus refreshing the Treasury rate, VIX term structure, earnings dates,
+FINRA short volume and CFTC futures positioning,
 and logs to `var/daily.log`. The rate, VIX and earnings data also refresh by
 themselves whenever the dashboard is open and the saved copy is over 12 hours old.
 

@@ -15,8 +15,8 @@
                          --week covers the past week and the week ahead,
                          --collect fetches fresh news first
   features               check archived sentiment/flow readings against later returns
-  daily                  the whole after-close routine in one go: refresh rates, VIX
-                         and earnings, record chains, probation, news, briefing.
+  daily                  the whole after-close routine in one go: refresh rates, VIX,
+                         earnings, short volume and CFTC positioning, record chains, probation, news, briefing.
                          Schedule it once with scripts/schedule_daily_windows.ps1
   journal export         rebuild the Excel trading journal (one workbook per pod + Master.xlsx)
   journal summary [--pod NAME]
@@ -64,6 +64,14 @@ def _daily() -> int:
         steps["vix_term"] = vt.get("shape") or vt.get("note", "")
     except Exception as exc:  # noqa: BLE001
         steps["vix_term"] = f"FAILED: {exc}"
+    try:
+        from .data.positioning import cftc_positioning, finra_short_volume
+
+        fr, cf = finra_short_volume(s.universe), cftc_positioning()
+        steps["finra"] = fr.get("as_of") or fr.get("note", "")
+        steps["cftc"] = (cf["rows"][0]["report_date"] if cf.get("rows") else cf.get("note", ""))
+    except Exception as exc:  # noqa: BLE001
+        steps["positioning"] = f"FAILED: {exc}"
     for cmd in (["record"], ["probation"], ["news"], ["briefing"]):
         try:
             code = main(cmd)

@@ -56,6 +56,18 @@ class Editor:
         except Exception as exc:  # noqa: BLE001
             return {"available": False, "note": f"DATA UNAVAILABLE: {exc}"}
 
+    def _positioning(self) -> dict:
+        from ..data.macro import live_allowed
+
+        if not live_allowed(self.data_mode):
+            return {}
+        try:
+            from ..data.positioning import cftc_positioning, finra_short_volume
+
+            return {"finra": finra_short_volume(self.universe), "cftc": cftc_positioning()}
+        except Exception as exc:  # noqa: BLE001
+            return {"error": f"DATA UNAVAILABLE: {exc}"}
+
     def _news(self, hours: int = 48) -> dict:
         items = self.archive.recent_news(now() - timedelta(hours=hours), limit=400)
         pick = lambda kind, n: [{k: i[k] for k in ("title", "source", "url", "tickers", "tone")} |  # noqa: E731
@@ -89,7 +101,7 @@ class Editor:
             except Exception as exc:  # noqa: BLE001
                 collect_note = f"News collection failed ({exc}); using what was already archived."
         data = {"created_at": now().isoformat(), "data_mode": self.data_mode, "scope": scope,
-                "collect_note": collect_note, "regime": self._regime(today),
+                "collect_note": collect_note, "regime": self._regime(today), "positioning": self._positioning(),
                 "events": [e.__dict__ | {"day": e.day.isoformat()} for e in self.calendar.between(today, today + timedelta(days=14))],
                 "news": self._news(digest.news_hours(scope, today))}
         data["sentiment"] = {s: self.sentiment.read(s) for s in self.universe} if include_sentiment and self.sentiment else {}
@@ -207,6 +219,7 @@ def render_markdown(d: dict) -> str:
         L.append(f"- FACT: VIX term structure {vt['as_of']}: 9-day {vt['vix9d']}, 30-day {vt['vix']}, "
                  f"3-month {vt['vix3m']} ({vt['shape'].replace('_', ' ').lower()}) [Cboe]")
         L.append(f"- READING: {vt['reading']}")
+    L += render_positioning(d.get("positioning") or {})
     L += ["", "## Scheduled events (next 14 days)"]
     L += [f"- FACT: {e['day']} {e['kind']} {e['symbol'] if e['symbol'] != '*' else '(market-wide)'} - {e['status'].lower()}"
           for e in d["events"]] or ["- None on file."]
@@ -250,3 +263,33 @@ def render_markdown(d: dict) -> str:
           "- Yahoo data is unofficial and delayed. Free chains do not show trade direction."
           if d["data_mode"] == "YAHOO_UNOFFICIAL" else f"- Data mode is {d['data_mode']}; check labels before trusting numbers."]
     return "\n".join(L) + "\n"
+
+
+def render_positioning(pos: dict) -> list[str]:
+    if not pos:
+        return []
+    L = ["", "## Positioning (FINRA short volume, CFTC futures)"]
+    f, c = pos.get("finra") or {}, pos.get("cftc") or {}
+    if pos.get("error"):
+        L.append(f"- {pos['error']}")
+    if c.get("available"):
+        for r in c["rows"]:
+            ch = r.get("lev_funds_net_change_1w")
+            L.append(f"- FACT: {r['contract']} ({r['report_date']}): hedge funds net {r['lev_funds_net']:+,} contracts"
+                     + (f" ({ch:+,} on the week)" if ch is not None else "")
+                     + f", asset managers net {r['asset_mgr_net']:+,} [CFTC]")
+        top = c["rows"][0]
+        L.append(f"- READING ({top['contract']}): {top['reading']}")
+    elif c:
+        L.append(f"- {c.get('note', 'CFTC data unavailable')}")
+    if f.get("available"):
+        odd = [r for r in f["rows"] if r["flag"] != "NORMAL"]
+        L.append(f"- FACT: FINRA short volume {f['as_of']}: "
+                 + ", ".join(f"{r['symbol']} {r['short_ratio']:.0%}" for r in f["rows"]))
+        for r in odd:
+            word = "above" if r["flag"] == "UNUSUAL_HIGH" else "below"
+            L.append(f"- READING: {r['symbol']} short volume is {abs(r['change_vs_avg']):.0%} points {word} its 10-day "
+                     f"average ({r['avg_10d']:.0%}); worth a look, not a signal by itself.")
+    elif f:
+        L.append(f"- {f.get('note', 'FINRA data unavailable')}")
+    return L

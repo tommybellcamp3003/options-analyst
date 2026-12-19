@@ -4,6 +4,7 @@
 - Risk-free rate now comes from the US Treasury 3-month bill (home.treasury.gov) instead of a fixed 4%; `OA_RISK_FREE_RATE` still overrides. Shown as `rate_source` in /api/status.
 - VIX term structure (Cboe VIX9D, VIX, VIX3M): shape and plain-English reading on the Command Center regime card and in briefings; the VIX level now feeds the HIGH_FEAR regime rule.
 - Self-refreshing data: rate, VIX files and earnings dates are re-downloaded when older than 12 hours; failures fall back to the last saved copy.
+- Positioning (descriptive only): FINRA daily short volume for the universe and CFTC weekly futures positioning, on new Command Center cards, in briefings and at /api/positioning.
 - New `daily` CLI command runs the whole after-close routine; `scripts/schedule_daily_windows.ps1` schedules it in Windows Task Scheduler.
 
 ## Unreleased - 2026-12-19 - Live data sources

@@ -222,6 +222,18 @@ def regime(symbol: str = "SPY"):
             "data_label": h.provenance.label, "vix_term": vt}
 
 
+@app.get("/api/positioning")
+def positioning():
+    """FINRA daily short volume for the universe and CFTC weekly futures positioning (descriptive only)."""
+    s = ctx()["settings"]
+    if not live_allowed(s.data_mode):
+        return {"finra": {"available": False, "note": "Not loaded in synthetic demo mode"},
+                "cftc": {"available": False, "note": "Not loaded in synthetic demo mode"}}
+    from .data.positioning import cftc_positioning, finra_short_volume
+
+    return {"finra": finra_short_volume(s.universe), "cftc": cftc_positioning()}
+
+
 @app.get("/api/events")
 def events(days: int = 90):
     today = date.today()
