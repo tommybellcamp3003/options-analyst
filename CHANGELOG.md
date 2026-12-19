@@ -66,3 +66,7 @@
 - `start-windows.bat` and `start-mac.command`: double-click to set up on first run (virtual environment + install), reinstall automatically when `pyproject.toml` changes, start the dashboard and open it in the browser.
 - `python -m options_analyst.launch`: starts the server on 127.0.0.1 only, from the project folder, and opens the browser when ready; if already running, it just opens the tab.
 - Beginner setup steps in the README.
+
+## Unreleased - Automatic updates on launch
+- The start files check GitHub for a newer version of `main` every time they run, download it, and restart themselves so the new launcher and any new packages are used straight away. No more re-downloading the ZIP.
+- `options_analyst/updater.py` (standard library only): replaces only files that came from GitHub, removes files that were dropped upstream, and never touches `.env`, `var/`, `.venv/` or `.git/`. Offline or on any error it carries on with the version on disk and retries next time. `TORC_NO_UPDATE=1` switches it off; git clones are skipped.

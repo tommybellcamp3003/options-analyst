@@ -58,14 +58,29 @@ Mac says it can't be opened, right-click the file, choose **Open**, then
 **Open** again (only needed the first time). For a Dock shortcut, drag the
 file to the right side of the Dock.
 
+**Updates happen by themselves.** Every time you double-click the start file,
+it checks GitHub for a newer version of the app and, if there is one, downloads
+it and installs anything new before the dashboard opens. You never need to
+download the ZIP or redo setup again. Your keys (`.env`) and everything in the
+`var` folder (database, Trading Journal workbooks, pods, paper trades,
+briefings) are never touched. If you are offline, it says so and starts the
+version you already have. To switch updates off, set the environment variable
+`TORC_NO_UPDATE=1`. (A folder made with `git clone` is not auto-updated; use
+`git pull`.)
+
+**Already using an older copy without auto-update?** Do this once: download the
+ZIP again, extract it, then copy everything from the new folder into your
+existing app folder and choose **Replace the files in the destination**. Your
+`.env` and `var` folder are not in the ZIP, so they stay as they are. From then
+on, updates are automatic.
+
 **If something goes wrong:** read the message in the window. To redo setup
 from scratch, delete the hidden `.venv` folder inside the app folder and
-double-click the start file again. When you download a newer version of the
-app, the start file notices and installs what changed by itself.
+double-click the start file again.
 
-Your data (paper trades, ledger, briefings) is kept in the `var` folder inside
-the app folder. If you download a newer version into a new folder, copy `var`
-(and `.env`, if you made one) across to keep your history.
+Your data (paper trades, ledger, journal, briefings) is kept in the `var`
+folder inside the app folder. If you ever move the app to a new folder, copy
+`var` (and `.env`) across to keep your history.
 
 ## Run it (command line)
 

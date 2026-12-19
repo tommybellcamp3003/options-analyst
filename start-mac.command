@@ -15,6 +15,11 @@ fail() {
 
 VENV_PY=".venv/bin/python"
 
+# Get the newest version from GitHub before starting (.env and var/ are never touched).
+# Kept as one if-block on purpose: bash reads a script as it runs, and the update can
+# replace this file, so the fresh copy is started from the top straight away.
+if [ "$1" != "--updated" ] && [ -x "$VENV_PY" ]; then "$VENV_PY" -m options_analyst.updater; exec /bin/bash "$0" --updated; fi
+
 if [ ! -x "$VENV_PY" ]; then
   echo
   echo "First-time setup: this takes a few minutes. Please wait..."

@@ -1,12 +1,21 @@
 @echo off
 setlocal
-title Options Analyst
+title TORC
 rem Double-click this file to start the Options Analyst dashboard.
 rem The first run sets everything up (a few minutes). After that it starts in seconds.
 
 cd /d "%~dp0"
 
 set "VENV_PY=.venv\Scripts\python.exe"
+
+rem Get the newest version from GitHub before starting. Your .env keys and the var folder
+rem (database, journal, pods) are never touched. The update command must stay on ONE line: the update
+rem can replace this very file, and Windows reads a .bat file one line at a time, so the
+rem fresh copy is started from the top straight away and this old copy stops there.
+if "%~1"=="--updated" goto after_update
+if not exist "%VENV_PY%" goto after_update
+"%VENV_PY%" -m options_analyst.updater & cmd /c call "%~f0" --updated & exit /b
+:after_update
 
 if not exist "%VENV_PY%" goto setup
 fc /b pyproject.toml .venv\installed-pyproject.toml >nul 2>&1
