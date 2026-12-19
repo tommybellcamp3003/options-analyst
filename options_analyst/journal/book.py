@@ -78,6 +78,10 @@ class Journal:
         if starting_balance is not None and starting_balance <= 0:
             raise JournalError("Starting balance must be more than 0")
         existing = self.pod(name)
+        if existing is None:
+            clash = next((p["name"] for p in self.pods() if safe_filename(p["name"]).lower() == safe_filename(name).lower()), None)
+            if clash:
+                raise JournalError(f"Too close to the existing pod '{clash}' (they would share one Excel file)")
         with self.store.engine.begin() as c:
             if existing:
                 vals = {k: v for k, v in (("starting_balance", starting_balance), ("note", note)) if v is not None}
@@ -117,6 +121,8 @@ class Journal:
             if v["kind"] not in ("call", "put"):
                 raise JournalError("Call or put?")
         if "side" in v:
+            if v["side"] is None and partial:
+                raise JournalError("side cannot be blank")
             v["side"] = (v["side"] or "long").lower()
             v["side"] = {"buy": "long", "bought": "long", "sell": "short", "sold": "short"}.get(v["side"], v["side"])
             if v["side"] not in ("long", "short"):
@@ -137,8 +143,8 @@ class Journal:
                     raise JournalError(f"{k.replace('_', ' ')} cannot be negative")
         if v.get("strike") is not None and v["strike"] <= 0:
             raise JournalError("Strike must be more than 0")
-        if v.get("iv_entry") is not None and v["iv_entry"] > 5:
-            v["iv_entry"] = v["iv_entry"] / 100  # typed as a percent, e.g. 32 -> 0.32
+        if v.get("iv_entry") is not None and v["iv_entry"] >= 3:
+            v["iv_entry"] = v["iv_entry"] / 100  # typed as a percent, e.g. 32 -> 0.32 (300%+ IV as a decimal is not realistic)
         if v.get("delta_entry") is not None and abs(v["delta_entry"]) > 1:
             if abs(v["delta_entry"]) > 100:
                 raise JournalError("Delta should be between -1 and 1 (or -100 and 100)")

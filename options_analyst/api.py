@@ -577,8 +577,7 @@ def journal_pods():
 @app.post("/api/journal/pods")
 def journal_pod_save(body: PodIn):
     p = _jcall(journal().set_pod, body.name, body.starting_balance, body.note)
-    journal().export()
-    return _jiso(p)
+    return _jiso(p) | {"export": journal().export()}
 
 
 @app.get("/api/journal/trades")

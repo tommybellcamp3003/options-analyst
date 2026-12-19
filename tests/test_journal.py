@@ -197,3 +197,24 @@ def test_api_journal_flow(client, tmp_path):
     assert (tmp_path / "journal" / "pods" / "Swing.xlsx").exists()
     assert client.post(f"/api/journal/trades/{tid}/delete").json() == {"ok": True}
     assert client.get("/api/journal/trades").json() == []
+
+
+def test_review_fixes(jr):
+    jr.set_pod("Income Q1", 5000)
+    with pytest.raises(JournalError):
+        jr.set_pod("income_q1", 5000)  # would share Income_Q1.xlsx
+    assert jr.add_trade(T(iv_entry=5))["iv_entry"] == 0.05
+    assert jr.add_trade(T(iv_entry=0.45))["iv_entry"] == 0.45
+    t = jr.add_trade(T(side="short"))
+    with pytest.raises(JournalError):
+        jr.update_trade(t["id"], {"side": ""})
+    assert jr.trade(t["id"])["side"] == "short"
+    base = {"entry_at": datetime(2026, 12, 1, 10), "exit_price": 1.0}
+    assert stats.held_text(base | {"exit_at": datetime(2026, 12, 1, 10, 59, 50)}) == "1.0 hours"
+    assert stats.held_text(base | {"exit_at": datetime(2026, 12, 1, 10, 30)}) == "30 min"
+    c = jr.add_trade(T(exit_at="2026-12-02", exit_price=5.0, rules_broken=["Chased entry"]))
+    jr.export()
+    log = load_workbook(jr.pod_path("Main"))["Trade Log"]
+    col = [x.value for x in log[1]].index("Cost of broken rules $") + 1
+    row = next(r for r in range(2, log.max_row + 1) if log.cell(row=r, column=1).value == c["id"])
+    assert log.cell(row=row, column=col).value == 0

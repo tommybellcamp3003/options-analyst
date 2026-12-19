@@ -85,7 +85,7 @@ def trade_log(ws, trades: list[dict], with_pod: bool) -> None:
             t["entry_price"], t.get("exit_at"), t.get("exit_price"), t["contracts"], t.get("fees") or 0.0,
             t["pnl"], t["pnl_pct"], t.get("delta_entry"), t.get("iv_entry"), t.get("planned_stop"),
             t.get("planned_target"), _yn(t.get("followed_plan")), t.get("setup_type"), t.get("app_grade"), t["held"],
-            t["held_days"], "; ".join(t["rules_broken"]) or None, t["rule_cost_effective"] or None, t["status"],
+            t["held_days"], "; ".join(t["rules_broken"]) or None, t["rule_cost_effective"] if t["rules_broken"] else None, t["status"],
             t.get("notes") or None])
     widths = {i + 1: w for i, w in enumerate(([12] if with_pod else []) + [5, 16, 8, 7, 7, 8, 11, 9, 16, 9, 8, 8, 11,
                                                                            8, 8, 8, 9, 9, 9, 16, 7, 11, 7, 24, 11, 8, 30])}

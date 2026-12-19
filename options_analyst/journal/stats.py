@@ -54,8 +54,8 @@ def held_text(t: dict) -> str:
         return "open"
     d = (t["exit_at"] - t["entry_at"]).total_seconds() / 86400
     if d < 1:
-        h = d * 24
-        return f"{h:.1f} hours" if h >= 1 else f"{round(h * 60)} min"
+        mins = round(d * 1440)
+        return f"{mins} min" if mins < 60 else f"{mins / 60:.1f} hours"
     n = f"{d:.1f}".removesuffix(".0")
     return "1 day" if n == "1" else f"{n} days"
 
