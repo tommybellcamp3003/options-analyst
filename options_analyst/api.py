@@ -533,6 +533,7 @@ class TradeIn(BaseModel):
     fees: float | None = None
     delta_entry: float | None = None
     iv_entry: float | None = None
+    iv_entry_pct: float | None = None  # always a percent (32 = 32%); the dashboard sends this
     planned_stop: float | None = None
     planned_target: float | None = None
     followed_plan: bool | None = None

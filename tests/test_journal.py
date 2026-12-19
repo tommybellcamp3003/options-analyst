@@ -218,3 +218,10 @@ def test_review_fixes(jr):
     col = [x.value for x in log[1]].index("Cost of broken rules $") + 1
     row = next(r for r in range(2, log.max_row + 1) if log.cell(row=r, column=1).value == c["id"])
     assert log.cell(row=row, column=col).value == 0
+
+
+def test_iv_percent_from_dashboard_is_exact(jr, client):
+    r = client.post("/api/journal/trades", json=T(iv_entry_pct=300))
+    assert r.status_code == 200 and r.json()["iv_entry"] == 3.0
+    assert client.post("/api/journal/trades", json=T(iv_entry_pct=2)).json()["iv_entry"] == 0.02
+    assert jr.add_trade(T(iv_entry_pct=32))["iv_entry"] == 0.32

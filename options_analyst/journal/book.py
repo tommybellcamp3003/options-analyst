@@ -102,6 +102,14 @@ class Journal:
 
     # ------------------------------------------------------------ trades
     def _clean(self, data: dict, partial: bool = False) -> dict:
+        exact_iv = None
+        if data.get("iv_entry_pct") not in (None, ""):
+            try:
+                exact_iv = float(data.pop("iv_entry_pct")) / 100  # always a percent: 32 -> 0.32, 300 -> 3.0
+            except (TypeError, ValueError) as exc:
+                raise JournalError("IV at entry must be a number") from exc
+            data["iv_entry"] = exact_iv
+        data.pop("iv_entry_pct", None)
         unknown = set(data) - EDITABLE
         if unknown:
             raise JournalError(f"Unknown field(s): {', '.join(sorted(unknown))}")
@@ -143,7 +151,7 @@ class Journal:
                     raise JournalError(f"{k.replace('_', ' ')} cannot be negative")
         if v.get("strike") is not None and v["strike"] <= 0:
             raise JournalError("Strike must be more than 0")
-        if v.get("iv_entry") is not None and v["iv_entry"] >= 3:
+        if exact_iv is None and v.get("iv_entry") is not None and v["iv_entry"] >= 3:
             v["iv_entry"] = v["iv_entry"] / 100  # typed as a percent, e.g. 32 -> 0.32 (300%+ IV as a decimal is not realistic)
         if v.get("delta_entry") is not None and abs(v["delta_entry"]) > 1:
             if abs(v["delta_entry"]) > 100:
