@@ -15,6 +15,15 @@
                          --week covers the past week and the week ahead,
                          --collect fetches fresh news first
   features               check archived sentiment/flow readings against later returns
+  journal export         rebuild the Excel trading journal (one workbook per pod + Master.xlsx)
+  journal summary [--pod NAME]
+  journal list [--pod NAME]
+  journal pod NAME [--balance 25000] [--note "..."]
+  journal add --ticker NVDA --kind call --strike 150 --expiry 2027-01-15 --entry-price 4.20
+              --contracts 2 [--pod Swing] [--date 2026-12-18T10:30] [--delta 0.45] [--iv 38]
+              [--stop 2.5] [--target 8] [--setup Breakout] [--grade B+]
+  journal close ID --exit-price 6.10 [--date 2026-12-24T15:00] [--followed-plan y|n]
+              [--rules "Moved stop; Sized too big"]
 """
 from __future__ import annotations
 
@@ -69,7 +78,20 @@ def main(argv: list[str] | None = None) -> int:
     br.add_argument("--week", action="store_true", help="weekly edition: last 7 days of news, next 7 days of events")
     br.add_argument("--collect", action="store_true", help="collect fresh news before building")
     sub.add_parser("features")
+    jr = sub.add_parser("journal")
+    jr.add_argument("action", choices=["export", "summary", "list", "pod", "add", "close"])
+    jr.add_argument("target", nargs="?", help="pod name (pod) or trade id (close)")
+    for flag, dest in (("--pod", "pod"), ("--ticker", "ticker"), ("--kind", "kind"), ("--side", "side"),
+                       ("--strike", "strike"), ("--expiry", "expiry"), ("--date", "date"), ("--entry-price", "entry_price"),
+                       ("--exit-price", "exit_price"), ("--contracts", "contracts"), ("--fees", "fees"), ("--delta", "delta_entry"),
+                       ("--iv", "iv_entry"), ("--stop", "planned_stop"), ("--target", "planned_target"),
+                       ("--followed-plan", "followed_plan"), ("--setup", "setup_type"), ("--grade", "app_grade"),
+                       ("--rules", "rules_broken"), ("--rule-cost", "rule_cost"), ("--notes", "notes"),
+                       ("--balance", "balance"), ("--note", "note")):
+        jr.add_argument(flag, dest=dest)
     a = ap.parse_args(argv)
+    if a.cmd == "journal":
+        return _journal(a)
     s, store, provider, reg = _ctx()
 
     if a.cmd == "record":
@@ -115,6 +137,49 @@ def main(argv: list[str] | None = None) -> int:
                                    scope="week" if a.week else "day", collect_news=a.collect)["markdown"])
         else:
             _print(desk.evaluate_all())
+    return 0
+
+
+def _journal(a) -> int:
+    from datetime import datetime
+
+    from .journal import Journal, JournalError
+
+    s = load_settings()
+    j = Journal(Store(), provider=make_provider(s))
+    fields = ("pod", "ticker", "kind", "side", "strike", "expiry", "entry_price", "contracts", "fees", "delta_entry",
+              "iv_entry", "planned_stop", "planned_target", "followed_plan", "setup_type", "app_grade", "rules_broken",
+              "rule_cost", "notes")
+    given = {f: getattr(a, f) for f in fields if getattr(a, f) is not None}
+    try:
+        if a.action == "export":
+            _print(j.export())
+        elif a.action == "summary":
+            out = j.summary(a.pod)
+            _print({k: out[k] for k in out if k not in ("daily",)})
+        elif a.action == "list":
+            _print(j.trades(a.pod))
+        elif a.action == "pod":
+            if not a.target:
+                _print(j.summary(None)["pods"])
+                return 0
+            _print(j.set_pod(a.target, float(a.balance) if a.balance else None, a.note))
+            j.export()
+        elif a.action == "add":
+            given["entry_at"] = a.date or datetime.now().isoformat(timespec="minutes")
+            _print(j.add_trade(given))
+        elif a.action == "close":
+            if not a.target or a.exit_price is None:
+                print("Usage: journal close ID --exit-price 6.10 [--date ...]", file=sys.stderr)
+                return 2
+            extra = {k: v for k, v in given.items() if k in ("followed_plan", "rules_broken", "rule_cost", "notes", "fees")}
+            _print(j.close_trade(int(a.target), a.exit_price, a.date, **extra))
+    except JournalError as exc:
+        print(f"Refused: {exc}", file=sys.stderr)
+        return 2
+    except KeyError as exc:
+        print(f"Not found: {exc.args[0]}", file=sys.stderr)
+        return 2
     return 0
 
 
