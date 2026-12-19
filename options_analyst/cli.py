@@ -15,6 +15,9 @@
                          --week covers the past week and the week ahead,
                          --collect fetches fresh news first
   features               check archived sentiment/flow readings against later returns
+  daily                  the whole after-close routine in one go: refresh rates, VIX,
+                         earnings, short volume and CFTC positioning, record chains, probation, news, briefing.
+                         Schedule it once with scripts/schedule_daily_windows.ps1
   journal export         rebuild the Excel trading journal (one workbook per pod + Master.xlsx)
   journal summary [--pod NAME]
   journal list [--pod NAME]
@@ -41,9 +44,42 @@ from .store import Store
 
 
 def _ctx():
-    s = load_settings()
+    from .data.macro import apply_live_rate
+
+    s = apply_live_rate(load_settings())
     store = Store()
     return s, store, make_provider(s), Registry(store)
+
+
+def _daily() -> int:
+    """Run every after-close step; one failing step never stops the others."""
+    from datetime import datetime
+
+    from .data.macro import vix_term_structure
+
+    s, *_ = _ctx()
+    steps: dict[str, str] = {"rate": f"{s.risk_free_rate:.4f} ({s.rate_source})"}
+    try:
+        vt = vix_term_structure()
+        steps["vix_term"] = vt.get("shape") or vt.get("note", "")
+    except Exception as exc:  # noqa: BLE001
+        steps["vix_term"] = f"FAILED: {exc}"
+    try:
+        from .data.positioning import cftc_positioning, finra_short_volume
+
+        fr, cf = finra_short_volume(s.universe), cftc_positioning()
+        steps["finra"] = fr.get("as_of") or fr.get("note", "")
+        steps["cftc"] = (cf["rows"][0]["report_date"] if cf.get("rows") else cf.get("note", ""))
+    except Exception as exc:  # noqa: BLE001
+        steps["positioning"] = f"FAILED: {exc}"
+    for cmd in (["record"], ["probation"], ["news"], ["briefing"]):
+        try:
+            code = main(cmd)
+            steps[cmd[0]] = "ok" if code in (0, None) else f"exit {code}"
+        except Exception as exc:  # noqa: BLE001
+            steps[cmd[0]] = f"FAILED: {type(exc).__name__}: {exc}"
+    print(json.dumps({"daily_run": datetime.now().isoformat(timespec="seconds"), "steps": steps}, indent=2))
+    return 0 if all(not v.startswith("FAILED") for v in steps.values()) else 1
 
 
 def _print(x) -> None:
@@ -78,6 +114,7 @@ def main(argv: list[str] | None = None) -> int:
     br.add_argument("--week", action="store_true", help="weekly edition: last 7 days of news, next 7 days of events")
     br.add_argument("--collect", action="store_true", help="collect fresh news before building")
     sub.add_parser("features")
+    sub.add_parser("daily")
     jr = sub.add_parser("journal")
     jr.add_argument("action", choices=["export", "summary", "list", "pod", "add", "close"])
     jr.add_argument("target", nargs="?", help="pod name (pod) or trade id (close)")
@@ -92,6 +129,8 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     if a.cmd == "journal":
         return _journal(a)
+    if a.cmd == "daily":
+        return _daily()
     s, store, provider, reg = _ctx()
 
     if a.cmd == "record":

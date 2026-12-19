@@ -4,6 +4,7 @@ ledger, audit log and snapshot store."""
 from __future__ import annotations
 
 import math
+import time
 from datetime import date, timedelta
 from functools import lru_cache
 from pathlib import Path
@@ -19,6 +20,7 @@ from .data.quality import check_quote
 from .engine.payoff import Leg, Position
 from .engine.stats import expected_move, historical_vol, size_by_risk, sma
 from .events import EventCalendar
+from .data.macro import apply_live_rate, live_allowed, vix_term_structure
 from .ingest import ingest
 from .paper import CATEGORIES, FillError, PaperPortfolio, RiskVeto
 from .regime import detect_regime
@@ -33,9 +35,9 @@ app = FastAPI(title="Options Analyst (AXIOM V3) - research and paper trading onl
 
 @lru_cache
 def ctx():
-    s = load_settings()
+    s = apply_live_rate(load_settings())
     store = Store()
-    return {"settings": s, "provider": make_provider(s), "store": store, "registry": Registry(store), "calendar": EventCalendar.for_settings(s),
+    return {"settings": s, "provider": make_provider(s), "store": store, "registry": Registry(store), "calendar": EventCalendar.for_settings(s), "calendar_at": time.time(),
             "risk": RiskManager()}
 
 
@@ -44,10 +46,39 @@ def _f(x: float) -> float | None:
 
 
 # ------------------------------------------------------------------ status
+def _fresh_settings():
+    """Settings with the risk-free rate refreshed (Treasury file is re-downloaded
+    at most every 12 hours; otherwise this is a cheap disk read)."""
+    c = ctx()
+    s = apply_live_rate(c["settings"])
+    for attr in ("rate", "r"):
+        if hasattr(c["provider"], attr):
+            setattr(c["provider"], attr, s.risk_free_rate)
+    return s
+
+
+def _calendar():
+    """Event calendar, rebuilt every 12 hours so earnings dates stay current."""
+    c = ctx()
+    if time.time() - c.get("calendar_at", 0) > 12 * 3600:
+        c["calendar"], c["calendar_at"] = EventCalendar.for_settings(c["settings"]), time.time()
+    return c["calendar"]
+
+
+def _vix_term(s) -> dict:
+    if not live_allowed(s.data_mode):
+        return {"available": False, "note": "Not loaded in synthetic demo mode"}
+    try:
+        return vix_term_structure()
+    except Exception as exc:  # noqa: BLE001
+        return {"available": False, "note": f"DATA UNAVAILABLE: {exc}"}
+
+
 @app.get("/api/status")
 def status():
-    s = ctx()["settings"]
+    s = _fresh_settings()
     return {"phase": 3, "data_mode": s.data_mode, "universe": s.universe, "risk_free_rate": s.risk_free_rate,
+            "rate_source": s.rate_source,
             "real_money_execution": "DISABLED (no order code exists; network guard blocks order endpoints)",
             "allowed_hosts": {h: list(p) for h, p in ALLOWED.items()},
             "risk_limits": ctx()["risk"].limits.__dict__,
@@ -88,7 +119,7 @@ class CalcIn(BaseModel):
 
 @app.post("/api/calculator")
 def calculator(inp: CalcIn):
-    s = ctx()["settings"]
+    s = _fresh_settings()
     r = s.risk_free_rate if inp.rate is None else inp.rate
     today = inp.valuation_date or date.today()
     try:
@@ -139,7 +170,7 @@ def calculator(inp: CalcIn):
         out["sizing"] = {"risk_budget": round(inp.paper_equity * inp.risk_fraction, 2),
                          "max_units": size_by_risk(inp.paper_equity, inp.risk_fraction, ml)}
     dte = (min(pos.expiries) - today).days if pos.expiries else None
-    events = ctx()["calendar"].warnings_for(inp.ticker.upper(), today, min(pos.expiries) if pos.expiries else today)
+    events = _calendar().warnings_for(inp.ticker.upper(), today, min(pos.expiries) if pos.expiries else today)
     dec = ctx()["risk"].evaluate(pos, inp.ticker.upper(), SECTORS.get(inp.ticker.upper(), "other"),
                                  inp.paper_equity, [], dte=dte, event_warnings=events)
     out["risk"] = dec.as_dict()
@@ -169,7 +200,7 @@ def watchlist():
                     "chg_5d": _f(closes[-1] / closes[-6] - 1) if len(closes) > 5 else None,
                     "hv20": _f(historical_vol(closes, 20)) if len(closes) > 21 else None,
                     "trend": ("above" if closes[-1] > sma(closes, 50) else "below") + " 50d avg" if len(closes) >= 50 else None,
-                    "events_8w": c["calendar"].warnings_for(sym, today, today + timedelta(weeks=8)),
+                    "events_8w": _calendar().warnings_for(sym, today, today + timedelta(weeks=8)),
                     "strategy_matches": [], "sentiment": None, "flow": None}
         except Exception as exc:  # noqa: BLE001
             row["error"] = f"DATA UNAVAILABLE: {exc}"
@@ -184,15 +215,29 @@ def regime(symbol: str = "SPY"):
     except Exception as exc:  # noqa: BLE001 - a data outage must not break the dashboard
         return {"symbol": symbol, "as_of": None, "labels": ["UNCERTAIN"], "metrics": {},
                 "notes": [f"DATA UNAVAILABLE: {exc}"], "data_label": "UNAVAILABLE"}
-    rg = detect_regime([b.close for b in h.bars], h.bars[-1].day if h.bars else None)
+    vt = _vix_term(ctx()["settings"])
+    vix = vt.get("vix") if vt.get("available") and symbol.upper() == "SPY" else None
+    rg = detect_regime([b.close for b in h.bars], h.bars[-1].day if h.bars else None, vix=vix)
     return {"symbol": symbol, "as_of": rg.as_of, "labels": rg.labels, "metrics": rg.metrics, "notes": rg.notes,
-            "data_label": h.provenance.label}
+            "data_label": h.provenance.label, "vix_term": vt}
+
+
+@app.get("/api/positioning")
+def positioning():
+    """FINRA daily short volume for the universe and CFTC weekly futures positioning (descriptive only)."""
+    s = ctx()["settings"]
+    if not live_allowed(s.data_mode):
+        return {"finra": {"available": False, "note": "Not loaded in synthetic demo mode"},
+                "cftc": {"available": False, "note": "Not loaded in synthetic demo mode"}}
+    from .data.positioning import cftc_positioning, finra_short_volume
+
+    return {"finra": finra_short_volume(s.universe), "cftc": cftc_positioning()}
 
 
 @app.get("/api/events")
 def events(days: int = 90):
     today = date.today()
-    return [e.__dict__ for e in ctx()["calendar"].between(today, today + timedelta(days=days))]
+    return [e.__dict__ for e in _calendar().between(today, today + timedelta(days=days))]
 
 
 @app.get("/api/chain/{symbol}")
@@ -435,7 +480,7 @@ def intel():
     from .lab.live import LiveDesk
 
     c = ctx()
-    return IntelDesk(c["settings"], c["store"], c["provider"], c["calendar"],
+    return IntelDesk(c["settings"], c["store"], c["provider"], _calendar(),
                      scan_fn=lambda: LiveDesk(c["registry"], c["provider"], c["store"]).scan())
 
 
