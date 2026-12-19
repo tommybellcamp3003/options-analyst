@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased - 2026-12-19 - Free macro data and daily automation
+- Risk-free rate now comes from the US Treasury 3-month bill (home.treasury.gov) instead of a fixed 4%; `OA_RISK_FREE_RATE` still overrides. Shown as `rate_source` in /api/status.
+- VIX term structure (Cboe VIX9D, VIX, VIX3M): shape and plain-English reading on the Command Center regime card and in briefings; the VIX level now feeds the HIGH_FEAR regime rule.
+- Self-refreshing data: rate, VIX files and earnings dates are re-downloaded when older than 12 hours; failures fall back to the last saved copy.
+- Positioning (descriptive only): FINRA daily short volume for the universe and CFTC weekly futures positioning, on new Command Center cards, in briefings and at /api/positioning.
+- New `daily` CLI command runs the whole after-close routine; `scripts/schedule_daily_windows.ps1` schedules it in Windows Task Scheduler.
+
+## Unreleased - 2026-12-19 - Live data sources
+- Tradier sandbox adapter verified against the live sandbox (quotes, expirations, chains with IV and Greeks).
+- Earnings dates from Finnhub's free calendar (`FINNHUB_API_KEY`): one call per universe stock, cached 12 hours, labelled ESTIMATED, failures fall back to UNKNOWN. Closes blocker B4.
+- Safety allowlist: `finnhub.io` calendar path only.
+
 ## 0.1.0 - 2026-12-05 - Phase 1 Foundation
 - Financial Calculation Engine: Black-Scholes-Merton with dividends, Greeks, IV solver, American binomial; multi-leg payoff, max profit/loss, breakevens, 2/4/8-week scenarios, sizing.
 - Paper-only safety guard (GET-only allowlist, order/account paths blocked, production host refused) and append-only audit log.
@@ -42,6 +54,13 @@
 - Briefing now opens with **Top stories**, **Market moves** (with a "vs usual swing" measure), **What to watch** (FOMC, CPI, jobs, monthly/quarterly options expiration, earnings, each with a plain-English note on what it usually means for option prices), **Worth a look today** (rule-based readings) and **News by ticker**.
 - Two editions: **Today** (last 24h of news, 72h on Mondays; events through the next trading day) and **This week** (last 7 days; next 7 days).
 - Dashboard: Today / This week choice, collects fresh news before building, clickable headline links, Download (.md). API `POST /api/intel/briefing?scope=day|week&collect_news=true`; CLI `briefing --week --collect`.
+
+## 0.4.0 - 2026-12-19 - Trading Journal
+- Trading Journal tab: log, close, edit and delete your own option trades, grouped into pods with their own starting balances.
+- Per-trade fields: date, ticker, call/put, side, strike, expiration, entry/exit price, contracts, fees, P/L $ and %, delta and IV at entry (read from the chain when logged the same day), planned stop and target, plan followed, setup type, app grade, time held, rules broken and their cost.
+- Excel workbooks rebuilt after every change: one per pod and a Master with daily P&L by pod. Sheets: Summary, Trade Log, Daily, Weekly, Monthly, Setups, Rules Broken.
+- Weekly/monthly totals: P/L, running balance, win rate, average winner vs loser, biggest drawdown, best/worst setup, rules broken and cost.
+- API under /api/journal, CLI `journal` command, openpyxl dependency.
 
 ## Unreleased - One-click launcher
 - `start-windows.bat` and `start-mac.command`: double-click to set up on first run (virtual environment + install), reinstall automatically when `pyproject.toml` changes, start the dashboard and open it in the browser.

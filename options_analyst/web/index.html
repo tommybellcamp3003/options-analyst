@@ -5,51 +5,88 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Options Analyst · AXIOM V3</title>
 <style>
-:root{--bg:#f6f7f9;--panel:#fff;--ink:#16202c;--muted:#5d6b7a;--line:#e3e7ec;--accent:#1f5f9e;--good:#1d7a46;--bad:#b3261e;--warn:#9a6700;--chip:#eef2f6}
-[data-theme=dark]{--bg:#0f141a;--panel:#161d25;--ink:#e6ebf0;--muted:#93a1b0;--line:#26303b;--accent:#6aa9e9;--good:#4cc38a;--bad:#f2766b;--warn:#e3b341;--chip:#1e2832}
-*{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
-header{display:flex;align-items:center;gap:16px;padding:10px 20px;background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
-header h1{font-size:16px;margin:0;font-weight:650}header .sub{color:var(--muted);font-size:12px}
-nav{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}nav button{border:0;background:none;color:var(--muted);padding:6px 10px;border-radius:6px;cursor:pointer;font:inherit}
-nav button.on{background:var(--chip);color:var(--ink);font-weight:600}
-#theme{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;padding:4px 8px;cursor:pointer}
-.banner{padding:8px 20px;font-size:13px;border-bottom:1px solid var(--line)}.banner.syn{background:#fff4d6;color:#5c4400}[data-theme=dark] .banner.syn{background:#3a2f0b;color:#f3dc9b}
-.banner.safe{background:var(--chip);color:var(--muted)}
-main{padding:18px 20px;max-width:1320px;margin:0 auto}section{display:none}section.on{display:block}
-.grid{display:grid;gap:14px}.g2{grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}.g4{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
-.card h3{margin:0 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:600}
-.big{font-size:22px;font-weight:650}.muted{color:var(--muted)}.good{color:var(--good)}.bad{color:var(--bad)}.warn{color:var(--warn)}
-table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
-th{color:var(--muted);font-weight:600;font-size:12px}td.n{text-align:right;font-variant-numeric:tabular-nums}
-.chip{display:inline-block;background:var(--chip);border-radius:999px;padding:1px 8px;font-size:12px;margin:1px 2px}
-.chip.bad{background:rgba(179,38,30,.12)}.chip.good{background:rgba(29,122,70,.12)}
-input,select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 7px;width:100%}
-label{font-size:12px;color:var(--muted);display:block;margin-bottom:2px}
-.legs td{padding:4px}.legs select{min-width:78px}.btn{background:var(--accent);color:#fff;border:0;border-radius:6px;padding:7px 14px;cursor:pointer;font:inherit;font-weight:600}
-.btn.ghost{background:none;color:var(--accent);border:1px solid var(--line)}
-.plot{min-height:340px}.empty{padding:24px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:10px}
-.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:13px}.kv div:nth-child(odd){color:var(--muted)}
-ul.tight{margin:4px 0;padding-left:18px}
+/* Terminal-style themes. Neutral grays (no blue cast), amber accent, bright text. No white backgrounds. */
+:root,[data-theme=graphite]{--bg:#1a1c1f;--panel:#232528;--head:#2c2f33;--ink:#ececea;--muted:#a6a9ae;--line:#383b40;--accent:#f5a524;--on-accent:#111;--link:#ffc163;--good:#3fd07f;--bad:#ff6a5c;--warn:#f2c14e;--chip:#34373c;--input:#17191b;--hover:#2a2d31;--synbg:#3b3010;--synfg:#f6dc96}
+[data-theme=black]{--bg:#000;--panel:#0d0d0d;--head:#161616;--ink:#f0f0f0;--muted:#a0a0a0;--line:#2a2a2a;--accent:#ffa028;--on-accent:#000;--link:#ffbd5c;--good:#33d17a;--bad:#ff5f52;--warn:#ffcc4d;--chip:#1f1f1f;--input:#050505;--hover:#151515;--synbg:#2e2408;--synfg:#f6dc96}
+[data-theme=lightgray]{--bg:#c4c7cb;--panel:#d5d7da;--head:#c9ccd0;--ink:#15171a;--muted:#474b51;--line:#adb1b6;--accent:#a35a00;--on-accent:#fff;--link:#8a4a00;--good:#0d6b35;--bad:#a8231a;--warn:#7a5200;--chip:#c0c3c7;--input:#e0e2e4;--hover:#cbced1;--synbg:#e0cf98;--synfg:#4a3700}
+*{box-sizing:border-box}
+html{color-scheme:dark}[data-theme=lightgray]{color-scheme:light}
+body{margin:0;font:13px/1.4 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);font-variant-numeric:tabular-nums}
+a{color:var(--link);text-decoration:none}a:hover{text-decoration:underline}
+code,.mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:12px}
+header{display:flex;align-items:center;gap:14px;padding:0 12px;height:40px;background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:6}
+.brand{display:flex;align-items:baseline;gap:8px;white-space:nowrap}
+.brand b{font-size:15px;letter-spacing:.08em;color:var(--accent)}.brand span{color:var(--muted);font-size:12px}
+.hstat{display:flex;gap:12px;margin-left:auto;align-items:center;font-size:12px;color:var(--muted);white-space:nowrap}
+.hstat .pill{border:1px solid var(--line);border-radius:3px;padding:1px 6px;color:var(--ink)}
+.hstat .pill.syn{border-color:var(--warn);color:var(--warn)}
+#theme{width:auto;padding:2px 4px;font-size:12px}
+nav{display:flex;gap:0;background:var(--head);border-bottom:1px solid var(--line);overflow-x:auto;position:sticky;top:40px;z-index:5}
+nav button{border:0;border-right:1px solid var(--line);background:none;color:var(--muted);padding:6px 12px;cursor:pointer;font:inherit;font-size:12px;white-space:nowrap}
+nav button:hover{background:var(--hover);color:var(--ink)}
+nav button.on{background:var(--bg);color:var(--accent);font-weight:600;box-shadow:inset 0 -2px 0 var(--accent)}
+nav button kbd{font:inherit;font-size:10px;color:var(--muted);margin-right:5px;opacity:.8}
+.tape{display:flex;gap:0;overflow-x:auto;background:var(--panel);border-bottom:1px solid var(--line);font-size:12px;white-space:nowrap;min-height:26px}
+.tape div{padding:4px 12px;border-right:1px solid var(--line)}.tape b{margin-right:6px}.tape .muted{padding:4px 12px}
+.banner{padding:3px 12px;font-size:12px;border-bottom:1px solid var(--line)}.banner.syn{background:var(--synbg);color:var(--synfg)}
+.banner.safe{background:var(--panel);color:var(--muted)}
+main{padding:8px;margin:0 auto}section{display:none}section.on{display:block}
+.grid{display:grid;gap:8px}.g2{grid-template-columns:repeat(auto-fit,minmax(380px,1fr))}.g4{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.g6{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.g3{grid-template-columns:2fr 1fr 1fr}.span2{grid-column:span 2}
+@media(max-width:1100px){.g3{grid-template-columns:1fr}.span2{grid-column:auto}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:3px;padding:8px 10px;min-width:0}
+.card>h3:first-child{margin:-8px -10px 8px;padding:5px 10px;background:var(--head);border-bottom:1px solid var(--line);color:var(--accent);font-size:11px;letter-spacing:.06em}
+.card h3{margin:0 0 6px;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:650}
+.tile{padding:6px 10px}.tile .lbl{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.tile .big{font-size:19px;margin:1px 0}.tile .muted{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.big{font-size:20px;font-weight:650}.muted{color:var(--muted)}.good{color:var(--good)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+.scroll{max-height:420px;overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:12.5px}th,td{padding:3px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.03em;background:var(--head);position:sticky;top:0}
+tbody tr:hover td,table tr:hover td{background:var(--hover)}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.chip{display:inline-block;background:var(--chip);border-radius:3px;padding:0 6px;font-size:11px;margin:1px 2px;line-height:17px}
+.chip.bad{background:color-mix(in srgb,var(--bad) 22%,transparent);color:var(--bad)}.chip.good{background:color-mix(in srgb,var(--good) 20%,transparent);color:var(--good)}
+input,select{font:inherit;color:var(--ink);background:var(--input);border:1px solid var(--line);border-radius:3px;padding:4px 6px;width:100%}
+input:focus,select:focus{outline:1px solid var(--accent);border-color:var(--accent)}
+label{font-size:11px;color:var(--muted);display:block;margin-bottom:2px}
+.legs td{padding:3px}.legs select{min-width:78px}
+.btn{background:var(--accent);color:var(--on-accent);border:0;border-radius:3px;padding:5px 12px;cursor:pointer;font:inherit;font-weight:650}
+.btn:hover{filter:brightness(1.1)}.btn:disabled{opacity:.6;cursor:wait}
+.btn.ghost{background:none;color:var(--accent);border:1px solid var(--line)}.btn.ghost:hover{border-color:var(--accent)}
+.plot{min-height:340px}.empty{padding:18px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:3px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;font-size:12.5px}.kv div:nth-child(odd){color:var(--muted)}
+ul.tight{margin:4px 0;padding-left:18px}p{margin:6px 0}
+details summary{cursor:pointer}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:var(--line);border-radius:5px}::-webkit-scrollbar-track{background:transparent}
+#journal td.n{white-space:nowrap}
 </style>
 </head>
 <body>
 <header>
-  <div><h1>Options Analyst</h1><div class="sub">AXIOM V3 · research &amp; paper trading only · Phase 3 Market Intelligence</div></div>
-  <nav id="nav"></nav>
-  <button id="theme" title="Light/dark">◐</button>
+  <div class="brand"><b>TORC</b><span>Options Analyst · AXIOM V3 · research &amp; paper trading only</span></div>
+  <div class="hstat"><span id="h-mode" class="pill">…</span><span>Real money: <b class="good">OFF</b></span><span id="clock" class="mono"></span>
+    <select id="theme" title="Color theme"><option value="graphite">Graphite</option><option value="black">Black</option><option value="lightgray">Light gray</option></select></div>
 </header>
+<nav id="nav"></nav>
+<div class="tape" id="tape"><span class="muted">Loading prices…</span></div>
 <div id="banners"></div>
 <main>
 <section id="command">
-  <div class="grid g4" id="tiles"></div>
-  <div class="grid g2" style="margin-top:14px">
+  <div class="grid g6" id="tiles"></div>
+  <div class="grid g3" style="margin-top:8px">
+    <div class="card"><h3>Market monitor</h3><div id="cc-wl" class="scroll" style="max-height:none"><div class="muted">Loading…</div></div></div>
     <div class="card"><h3>Market regime (SPY, rule-based)</h3><div id="regime"></div></div>
-    <div class="card"><h3>Upcoming events (90 days)</h3><div id="events-mini"></div></div>
+    <div class="card"><h3>Upcoming events (90 days)</h3><div id="events-mini" class="scroll"></div></div>
   </div>
-  <div class="grid g2" style="margin-top:14px">
+  <div class="grid g3" style="margin-top:8px">
+    <div class="card"><h3>Latest headlines (7 days)</h3><div id="cc-news" class="scroll"><div class="muted">Loading…</div></div></div>
     <div class="card"><h3>Safety &amp; data status</h3><div id="safety"></div></div>
     <div class="card"><h3>Chain recorder (free history)</h3><div id="rec"></div></div>
+  </div>
+  <div class="grid g2" style="margin-top:8px">
+    <div class="card"><h3>Futures positioning (CFTC, weekly)</h3><div id="cftc"><div class="muted">Loading…</div></div></div>
+    <div class="card"><h3>Short volume (FINRA, daily)</h3><div id="finra"><div class="muted">Loading…</div></div></div>
   </div>
 </section>
 
@@ -130,40 +167,115 @@ ul.tight{margin:4px 0;padding-left:18px}
   <div class="card" style="margin-top:14px"><div id="bview" class="muted">No briefing selected.</div></div>
 </section>
 
+<section id="journal">
+  <div class="card">
+    <div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap">
+      <div style="min-width:170px"><label>Showing</label><select id="jr-view" onchange="LOAD.journal()"></select></div>
+      <button class="btn" onclick="jrDownload()">Download this view (.xlsx)</button>
+      <button class="btn ghost" onclick="location.href='/api/journal/excel/master'">Download Master (.xlsx)</button>
+      <button class="btn ghost" onclick="jrRebuild(this)">Rebuild Excel files</button>
+      <span id="jr-msg" class="muted"></span>
+    </div>
+    <p class="muted" style="margin:8px 0 0">Your own trades, one Excel workbook per pod plus a Master workbook with every pod. The files are rebuilt after every change (saved in <code>var/journal/</code>), so make changes here, not in Excel. Totals count a trade on the day it was closed.</p>
+  </div>
+  <div class="grid g4" id="jr-tiles" style="margin-top:14px"></div>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card"><h3>Log a trade</h3>
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px">
+        <div><label>Pod</label><input id="jf-pod" list="jr-pods" value="Main"><datalist id="jr-pods"></datalist></div>
+        <div><label>Ticker</label><input id="jf-ticker" placeholder="NVDA"></div>
+        <div><label>Call / put</label><select id="jf-kind"><option value="call">Call</option><option value="put">Put</option></select></div>
+        <div><label>Bought / sold</label><select id="jf-side"><option value="long">Bought (long)</option><option value="short">Sold (short)</option></select></div>
+        <div><label>Strike</label><input id="jf-strike" type="number" step="0.5"></div>
+        <div><label>Expiration</label><input id="jf-expiry" type="date"></div>
+        <div><label>Entry date &amp; time</label><input id="jf-entry_at" type="datetime-local"></div>
+        <div><label>Entry price (per share)</label><input id="jf-entry_price" type="number" step="0.01"></div>
+        <div><label># Contracts</label><input id="jf-contracts" type="number" min="1" value="1"></div>
+        <div><label>Delta at entry</label><input id="jf-delta_entry" type="number" step="0.01" placeholder="auto if today"></div>
+        <div><label>IV at entry %</label><input id="jf-iv_entry" type="number" step="0.1" placeholder="auto if today"></div>
+        <div><label>Planned stop</label><input id="jf-planned_stop" type="number" step="0.01"></div>
+        <div><label>Planned target</label><input id="jf-planned_target" type="number" step="0.01"></div>
+        <div><label>Setup type</label><input id="jf-setup_type" list="jr-setups" placeholder="Breakout"><datalist id="jr-setups"><option>Breakout</option><option>Pullback in uptrend</option><option>Breakdown</option><option>Rally fade</option><option>Earnings</option></datalist></div>
+        <div><label>App grade</label><select id="jf-app_grade"><option value="">—</option><option>A+</option><option>A</option><option>A-</option><option>B+</option><option>B</option><option>B-</option><option>C+</option><option>C</option><option>C-</option><option>D</option><option>F</option></select></div>
+        <div><label>Fees $</label><input id="jf-fees" type="number" step="0.01" placeholder="0"></div>
+      </div>
+      <details style="margin-top:8px"><summary class="muted">Already closed? Add the exit too</summary>
+        <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:6px">
+          <div><label>Exit date &amp; time</label><input id="jf-exit_at" type="datetime-local"></div>
+          <div><label>Exit price</label><input id="jf-exit_price" type="number" step="0.01"></div>
+          <div><label>Followed plan?</label><select id="jf-followed_plan"><option value="">—</option><option value="true">Yes</option><option value="false">No</option></select></div>
+          <div><label>Rules broken (separate with ;)</label><input id="jf-rules_broken" placeholder="Moved stop; Sized too big"></div>
+        </div></details>
+      <div style="margin-top:6px"><label>Notes</label><input id="jf-notes" placeholder="Why I took it"></div>
+      <div style="margin-top:10px"><button class="btn" onclick="jrAdd(this)">Save trade</button> <span id="jf-msg"></span></div>
+    </div>
+    <div class="card"><h3>Pods</h3><div id="jr-podtab"></div>
+      <div class="grid" style="grid-template-columns:2fr 1fr auto;gap:8px;align-items:end;margin-top:10px">
+        <div><label>Pod name</label><input id="jp-name" placeholder="Swing"></div>
+        <div><label>Starting balance $</label><input id="jp-bal" type="number" step="100" placeholder="10000"></div>
+        <button class="btn ghost" onclick="jrPod()">Add / update pod</button>
+      </div>
+      <p class="muted">A pod is a separate group of trades with its own balance and its own workbook. The Master adds them all up.</p>
+    </div>
+  </div>
+  <div class="card" style="margin-top:14px"><h3>Open trades</h3><div id="jr-open"></div></div>
+  <div class="card" style="margin-top:14px"><h3>Closed trades</h3><div id="jr-closed"></div></div>
+  <div class="card" style="margin-top:14px"><h3>Weekly</h3><div id="jr-week"></div></div>
+  <div class="card" style="margin-top:14px"><h3>Monthly</h3><div id="jr-month"></div></div>
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card"><h3>Which setups make money (all time)</h3><div id="jr-setups-t"></div></div>
+    <div class="card"><h3>Rules broken and what it cost (all time)</h3><div id="jr-rules"></div></div>
+  </div>
+</section>
+
 <section id="paper"><div class="grid g2" id="pf"></div></section>
 <section id="events"><div class="card"><h3>Events calendar</h3><div id="ev"></div></div></section>
 <section id="audit"><div class="card"><h3>Audit log (append-only)</h3><div id="au"></div></div></section>
 </main>
 
 <script>
-const TABS=[["command","Command Center"],["watchlist","Watchlist"],["ideas","Trade Ideas"],["lab","Strategy Lab"],["ledger","Winners / Losers"],["intel","Market Intelligence"],["brief","Morning Briefing"],["calc","Options Calculator"],["paper","Paper Portfolios"],["events","Events"],["audit","Audit"]];
+const TABS=[["command","Command Center"],["journal","Trading Journal"],["watchlist","Watchlist"],["ideas","Trade Ideas"],["lab","Strategy Lab"],["ledger","Winners / Losers"],["intel","Market Intelligence"],["brief","Morning Briefing"],["calc","Options Calculator"],["paper","Paper Portfolios"],["events","Events"],["audit","Audit"]];
 const $=s=>document.querySelector(s), fmt=(x,d=2)=>x==null?'—':Number(x).toLocaleString(undefined,{minimumFractionDigits:d,maximumFractionDigits:d});
 const money=x=>x==null?'—':(x<0?'−$':'$')+fmt(Math.abs(x)), pct=x=>x==null?'—':(x*100).toFixed(2)+'%', esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 async function j(u,o){const r=await fetch(u,o);const b=await r.json().catch(()=>({}));if(!r.ok)throw b;return b}
 function show(id){document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===id));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===id));location.hash=id;LOAD[id]&&LOAD[id]()}
-$('#nav').innerHTML=TABS.map(([k,v])=>`<button data-t="${k}" onclick="show('${k}')">${v}</button>`).join('');
-const th=localStorage.getItem('oa-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.theme=th;
-$('#theme').onclick=()=>{const t=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=t;localStorage.setItem('oa-theme',t);LOAD.calc&&window._lastCalc&&plot(window._lastCalc)};
+const KEYS='1234567890-=';
+$('#nav').innerHTML=TABS.map(([k,v],i)=>`<button data-t="${k}" onclick="show('${k}')" title="Shortcut: ${KEYS[i]}"><kbd>${KEYS[i]}</kbd>${v}</button>`).join('');
+document.addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const i=KEYS.indexOf(e.key);if(i>=0&&TABS[i])show(TABS[i][0])});
+const THEMES=['graphite','black','lightgray'];let th=localStorage.getItem('oa-theme');if(!THEMES.includes(th))th='graphite';document.documentElement.dataset.theme=th;$('#theme').value=th;
+$('#theme').onchange=e=>{const t=e.target.value;document.documentElement.dataset.theme=t;localStorage.setItem('oa-theme',t);window._lastCalc&&plot(window._lastCalc)};
+const clockTick=()=>{$('#clock').textContent=new Date().toLocaleString('en-US',{timeZone:'America/New_York',weekday:'short',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})+' NY'};clockTick();setInterval(clockTick,1000);
+let WL=null;const getWL=()=>WL||(WL=j('/api/watchlist').catch(e=>{WL=null;throw e}));
+const sgn=x=>x==null?'':x>=0?'good':'bad', spct=x=>x==null?'—':(x>=0?'+':'')+pct(x);
+async function tape(){try{const w=await getWL();$('#tape').innerHTML=w.rows.filter(r=>!r.error).map(r=>`<div><b>${r.symbol}</b>${fmt(r.price)} <span class="${sgn(r.chg_1d)}">${spct(r.chg_1d)}</span></div>`).join('')||'<span class="muted">No prices available</span>'}catch(e){$('#tape').innerHTML='<span class="bad" style="padding:4px 12px">Prices unavailable</span>'}}
 const cssv=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 
 let STATUS;
 async function boot(){STATUS=await j('/api/status');
   $('#banners').innerHTML=(STATUS.data_mode==='SYNTHETIC_FIXTURE'?`<div class="banner syn"><b>SYNTHETIC DATA.</b> No data source is configured (install yfinance or add a Tradier sandbox token), so prices, chains and history below are generated test fixtures, not market data. Add TRADIER_SANDBOX_TOKEN to .env to use real (delayed) data.</div>`:'')+
-  (STATUS.data_caveat?`<div class="banner syn">${esc(STATUS.data_caveat)}</div>`:'')+`<div class="banner safe">Real-money execution: <b>disabled</b>. Paper fills only, at observed bid/ask plus slippage and fees.</div>`;
-  show(location.hash.slice(1)||'command')}
+  (STATUS.data_caveat?`<div class="banner syn">${esc(STATUS.data_caveat)}</div>`:'');
+  $('#h-mode').textContent=STATUS.data_mode.replaceAll('_',' ');$('#h-mode').classList.toggle('syn',STATUS.data_mode==='SYNTHETIC_FIXTURE');$('#h-mode').title='Data source';
+  tape();show(location.hash.slice(1)||'command')}
 
 const LOAD={
  async command(){const [rg,ev,pf]=await Promise.all([j('/api/regime'),j('/api/events?days=90'),j('/api/portfolios')]);
   const eq=pf.reduce((a,p)=>a+p.equity_at_entry_marks,0), open=pf.reduce((a,p)=>a+p.open_positions.length,0);
-  $('#tiles').innerHTML=[["Approved strategies",STATUS.approved_strategies,Object.entries(STATUS.strategy_counts).map(([k,v])=>k+' '+v).join(' · ')||'Lab not run yet'],["Qualifying setups",STATUS.approved_strategies?'See Trade Ideas':'None',"Only approved strategies can produce ideas"],["Paper equity (all 3)",'$'+fmt(eq,0),open+" open positions"],["Data mode",STATUS.data_mode.replace('_',' '),"Universe: "+STATUS.universe.length+" tickers"]]
-   .map(([a,b,c])=>`<div class="card"><h3>${a}</h3><div class="big">${esc(b)}</div><div class="muted">${esc(c)}</div></div>`).join('');
-  $('#regime').innerHTML=`<div>${rg.labels.map(l=>`<span class="chip">${l}</span>`).join('')}</div><div class="kv" style="margin-top:8px">${Object.entries(rg.metrics).map(([k,v])=>`<div>${k}</div><div>${typeof v==='number'&&Math.abs(v)<1?pct(v):fmt(v)}</div>`).join('')}</div><ul class="tight muted">${rg.notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul>`;
-  $('#events-mini').innerHTML=ev.length?`<table>${ev.slice(0,8).map(e=>`<tr><td>${e.day}</td><td>${e.kind}</td><td class="muted">${e.status.toLowerCase()}</td></tr>`).join('')}</table>`:'<div class="muted">None loaded</div>';
+  const nx=ev[0];
+  $('#tiles').innerHTML=[["Approved strategies",STATUS.approved_strategies,Object.entries(STATUS.strategy_counts).map(([k,v])=>k+' '+v).join(' · ')||'Lab not run yet'],["Qualifying setups",STATUS.approved_strategies?'See Ideas':'None',"Only approved strategies"],["Paper equity (all 3)",'$'+fmt(eq,0),"Entry marks"],["Open positions",open,pf.length+" paper portfolios"],["Regime",rg.labels[0]||'—',rg.labels.slice(1).join(' · ')||'SPY rules'],["Next event",nx?nx.kind:'—',nx?nx.day:'None loaded'],["Data mode",STATUS.data_mode.replaceAll('_',' '),"Universe: "+STATUS.universe.length+" tickers"]]
+   .map(([a,b,c])=>`<div class="card tile"><div class="lbl">${a}</div><div class="big">${esc(b)}</div><div class="muted" title="${esc(c)}">${esc(c)}</div></div>`).join('');
+  getWL().then(w=>{$('#cc-wl').innerHTML=`<table><thead><tr><th>Ticker</th><th>Sector</th><th class="n">Last</th><th class="n">1d</th><th class="n">5d</th><th class="n">HV20</th><th>Trend</th><th>Next event</th><th>Data</th></tr></thead><tbody>${w.rows.map(r=>r.error?`<tr><td><b>${r.symbol}</b></td><td colspan=8 class="bad">${esc(r.error)}</td></tr>`:`<tr><td><b>${r.symbol}</b></td><td class="muted">${esc(r.sector)}</td><td class="n">${fmt(r.price)}</td><td class="n ${sgn(r.chg_1d)}">${spct(r.chg_1d)}</td><td class="n ${sgn(r.chg_5d)}">${spct(r.chg_5d)}</td><td class="n">${pct(r.hv20)}</td><td style="white-space:nowrap">${esc(r.trend||'—')}</td><td class="muted" style="white-space:nowrap" title="${esc(r.events_8w.join('\n'))}">${esc((r.events_8w[0]||'').replace(/ \(.*$/,'').replace(' on ',' '))}${r.events_8w.length>1?` <span class="chip">+${r.events_8w.length-1}</span>`:''}</td><td><span class="chip ${r.quality_ok?'':'bad'}" title="${esc(r.data_label)}">${r.quality_ok?'OK':'CHECK'}</span></td></tr>`).join('')}</tbody></table>`}).catch(()=>{$('#cc-wl').innerHTML='<div class="bad">Watchlist unavailable</div>'});
+  j('/api/intel/news?hours=168').then(n=>{$('#cc-news').innerHTML=n.length?`<table>${n.slice(0,14).map(i=>`<tr><td class="muted" style="white-space:nowrap">${(i.published_at||i.observed_at).slice(5,16).replace('T',' ')}</td><td>${kindChip(i.kind)}</td><td>${i.url&&/^https:\/\//.test(i.url)?`<a href="${esc(i.url)}" target="_blank" rel="noopener noreferrer">${esc(i.title)}</a>`:esc(i.title)}</td><td class="muted" style="white-space:nowrap">${esc(i.source)}</td></tr>`).join('')}</table>`:'<div class="empty">No headlines archived yet. Collect news in Market Intelligence.</div>'}).catch(()=>{$('#cc-news').innerHTML='<div class="bad">News unavailable</div>'});
+  $('#regime').innerHTML=`<div>${rg.labels.map(l=>`<span class="chip">${l}</span>`).join('')}</div><div class="kv" style="margin-top:8px">${Object.entries(rg.metrics).map(([k,v])=>`<div>${k}</div><div>${typeof v==='number'&&Math.abs(v)<1?pct(v):fmt(v)}</div>`).join('')}</div><ul class="tight muted">${rg.notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul>`+(rg.vix_term&&rg.vix_term.available?`<div style="margin-top:8px"><b>VIX term structure</b> <span class="chip">${esc(rg.vix_term.shape.replace(/_/g,' '))}</span><div class="kv"><div>9-day</div><div>${fmt(rg.vix_term.vix9d)}</div><div>30-day</div><div>${fmt(rg.vix_term.vix)}</div><div>3-month</div><div>${fmt(rg.vix_term.vix3m)}</div></div><p class="muted">${esc(rg.vix_term.reading)} (Cboe, ${esc(rg.vix_term.as_of)})</p></div>`:'');
+  j('/api/positioning').then(p=>{const c=p.cftc,f=p.finra,sg=v=>v==null?'—':(v>0?'+':'')+fmt(v,0);
+   $('#cftc').innerHTML=c.available?`<table><thead><tr><th>Contract</th><th class="n">Hedge funds net</th><th class="n">1w chg</th><th class="n">Asset mgrs net</th><th class="n">1y pctile</th></tr></thead><tbody>${c.rows.map(r=>`<tr><td>${esc(r.contract)}</td><td class="n">${sg(r.lev_funds_net)}</td><td class="n">${sg(r.lev_funds_net_change_1w)}</td><td class="n">${sg(r.asset_mgr_net)}</td><td class="n">${r.lev_funds_percentile_1y==null?'—':pct(r.lev_funds_percentile_1y)}</td></tr>`).join('')}</tbody></table><p class="muted">${esc(c.rows[0].reading)} Report ${esc(c.rows[0].report_date)}. ${esc(c.note)}</p>`:`<div class="muted">${esc(c.note||'Unavailable')}</div>`;
+   $('#finra').innerHTML=f.available?`<table><thead><tr><th>Ticker</th><th class="n">Short %</th><th class="n">10d avg</th><th class="n">Change</th><th></th></tr></thead><tbody>${f.rows.map(r=>`<tr><td><b>${esc(r.symbol)}</b></td><td class="n">${pct(r.short_ratio)}</td><td class="n">${r.avg_10d==null?'—':pct(r.avg_10d)}</td><td class="n">${r.change_vs_avg==null?'—':pct(r.change_vs_avg)}</td><td>${r.flag==='NORMAL'?'':`<span class="chip">${esc(r.flag.replace('_',' '))}</span>`}</td></tr>`).join('')}</tbody></table><p class="muted">${esc(f.as_of)}. ${esc(f.note)}</p>`:`<div class="muted">${esc(f.note||'Unavailable')}</div>`;
+  }).catch(()=>{$('#cftc').innerHTML=$('#finra').innerHTML='<div class="bad">Positioning unavailable</div>'});
+  $('#events-mini').innerHTML=ev.length?`<table>${ev.slice(0,14).map(e=>`<tr><td class="mono">${e.day}</td><td>${e.kind}</td><td class="muted">${e.status.toLowerCase()}</td></tr>`).join('')}</table>`:'<div class="muted">None loaded</div>';
   const rc=await j('/api/recorder');$('#rec').innerHTML=`<div class="kv"><div>Days recorded</div><div>${rc.days_recorded}</div><div>First / last</div><div>${rc.first||'—'} / ${rc.last||'—'}</div></div><p class="muted">Saves every option chain 14–120 days out, each evening after the close, to build free real history. Schedule it daily (see README).</p><button class="btn ghost" onclick="recNow(this)">Record now</button>`;
-  const L=STATUS.risk_limits;$('#safety').innerHTML=`<div class="kv"><div>Execution</div><div>${esc(STATUS.real_money_execution)}</div><div>Allowed hosts</div><div>${Object.entries(STATUS.allowed_hosts).map(([h,p])=>`${h} (GET ${p.join(', ')})`).join('; ')}</div><div>Risk per idea</div><div>normal ${pct(L.normal_risk_per_idea)}, hard cap ${pct(L.absolute_risk_per_idea)}</div><div>Aggregate / ticker / sector</div><div>${pct(L.aggregate_open_risk)} / ${pct(L.single_ticker_risk)} / ${pct(L.correlated_sector_risk)}</div><div>Undefined-risk selling</div><div>${L.allow_undefined_risk_selling?'allowed':'prohibited'}</div></div>`},
- async watchlist(){$('#wl').innerHTML='<div class="muted">Loading…</div>';const w=await j('/api/watchlist');
+  const L=STATUS.risk_limits;$('#safety').innerHTML=`<div class="kv"><div>Execution</div><div>${esc(STATUS.real_money_execution)}</div><div>Allowed hosts</div><div><details><summary>${Object.keys(STATUS.allowed_hosts).length} read-only data hosts</summary><div class="muted" style="font-size:11.5px">${Object.entries(STATUS.allowed_hosts).map(([h,p])=>`${h} <span class="mono">GET ${p.join(', ')}</span>`).join('<br>')}</div></details></div><div>Risk per idea</div><div>normal ${pct(L.normal_risk_per_idea)}, hard cap ${pct(L.absolute_risk_per_idea)}</div><div>Aggregate / ticker / sector</div><div>${pct(L.aggregate_open_risk)} / ${pct(L.single_ticker_risk)} / ${pct(L.correlated_sector_risk)}</div><div>Undefined-risk selling</div><div>${L.allow_undefined_risk_selling?'allowed':'prohibited'}</div></div>`},
+ async watchlist(){$('#wl').innerHTML='<div class="muted">Loading…</div>';WL=null;const w=await getWL();tape();
   $('#wl').innerHTML=`<table><thead><tr><th>Ticker</th><th>Sector</th><th class="n">Price</th><th class="n">1d</th><th class="n">5d</th><th class="n">HV20</th><th>Trend</th><th>Events (8 wks)</th><th>Strategy matches</th><th>Data</th></tr></thead><tbody>${w.rows.map(r=>r.error?`<tr><td>${r.symbol}</td><td colspan=9 class="bad">${esc(r.error)}</td></tr>`:
-  `<tr><td><b>${r.symbol}</b></td><td class="muted">${r.sector}</td><td class="n">${fmt(r.price)}</td><td class="n ${r.chg_1d>=0?'good':'bad'}">${pct(r.chg_1d)}</td><td class="n ${r.chg_5d>=0?'good':'bad'}">${pct(r.chg_5d)}</td><td class="n">${pct(r.hv20)}</td><td>${r.trend||'—'}</td><td>${r.events_8w.map(e=>`<div class="muted" style="font-size:12px">${esc(e)}</div>`).join('')}</td><td class="muted">none</td><td><span class="chip ${r.quality_ok?'':'bad'}">${r.data_label}</span></td></tr>`).join('')}</tbody></table><p class="muted">${esc(w.note)}</p>`},
+  `<tr><td><b>${r.symbol}</b></td><td class="muted">${r.sector}</td><td class="n">${fmt(r.price)}</td><td class="n ${sgn(r.chg_1d)}">${spct(r.chg_1d)}</td><td class="n ${sgn(r.chg_5d)}">${spct(r.chg_5d)}</td><td class="n">${pct(r.hv20)}</td><td>${r.trend||'—'}</td><td>${r.events_8w.map(e=>`<div class="muted" style="font-size:12px">${esc(e)}</div>`).join('')}</td><td class="muted">none</td><td><span class="chip ${r.quality_ok?'':'bad'}">${r.data_label}</span></td></tr>`).join('')}</tbody></table><p class="muted">${esc(w.note)}</p>`},
  async paper(){const pf=await j('/api/portfolios');
   $('#pf').innerHTML=pf.map(p=>`<div class="card"><h3>${p.category}</h3><div class="big">$${fmt(p.equity_at_entry_marks)}</div><div class="kv" style="margin:8px 0"><div>Cash</div><div>$${fmt(p.cash)}</div><div>Deposited</div><div>$${fmt(p.deposits)}</div><div>Realized P/L</div><div>${money(p.realized_pnl)}</div><div>Fees</div><div>$${fmt(p.fees)}</div></div>
    ${p.open_positions.length?`<table><tr><th>Position</th><th class="n">Max loss</th><th>Legs</th></tr>${p.open_positions.map(o=>`<tr><td>${o.position_id}</td><td class="n">$${fmt(o.max_loss)}</td><td>${o.legs.map(l=>`${l.quantity>0?'+':''}${l.quantity} ${l.kind} ${l.strike} ${l.expiry} @${l.avg_price}`).join('<br>')}</td></tr>`).join('')}</table>`:'<div class="muted">No open positions</div>'}
@@ -202,7 +314,7 @@ function render(r){const g=r.greeks||{},rk=r.risk;
 // Dependency-free SVG line chart (works offline; no third-party scripts).
 function plot(r){const el=$('#c-plot'),W=el.clientWidth||800,H=340,m={l:64,r:14,t:14,b:44},ink=cssv('--ink'),grid=cssv('--line'),mut=cssv('--muted');
  const series=[];if(r.payoff)series.push({pts:r.payoff,name:'At expiry',color:cssv('--accent'),w:3});
- const cols=['#8a6fd1','#d08a2e','#3aa59b'];(r.scenarios||[]).forEach((s,i)=>series.push({pts:s.curve,name:`${s.weeks} wk (model)`,color:cols[i],w:1.6,dash:'5 4'}));
+ const cols=['#b39dff','#4dd4c4','#ff8fb1'];(r.scenarios||[]).forEach((s,i)=>series.push({pts:s.curve,name:`${s.weeks} wk (model)`,color:cols[i],w:1.6,dash:'5 4'}));
  if(!series.length){el.innerHTML='<div class="muted">No chart</div>';return}
  const xs=series.flatMap(s=>s.pts.map(p=>p[0])),ys=series.flatMap(s=>s.pts.map(p=>p[1]));
  let x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(0,...ys),y1=Math.max(0,...ys);const pad=(y1-y0)*.08||1;y0-=pad;y1+=pad;
@@ -286,6 +398,42 @@ Object.assign(LOAD,{
   $('#wl-ledger').innerHTML=`<div class="card muted">Permanent, append-only record of every hypothesis, variant, test and decision. Failed ideas are never deleted, and a renamed copy of a failed rule is automatically refused.</div>`+
    sec('Winners: approved',L.winners,'None yet. That is normal: most ideas should fail.')+sec('In progress',L.in_progress,'None')+sec('Losers: rejected / retired',L.losers,'None yet')}
 });
+
+// ------------------------------------------------------------ trading journal
+const jrPnl=x=>x==null?'—':`<span class="${x>0?'good':x<0?'bad':''}">${money(x)}</span>`;
+const jrDt=s=>s?String(s).slice(0,16).replace('T',' '):'—';
+const nowLocal=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16)};
+function jrPeriodTable(rows){if(!rows.length)return '<div class="muted">No closed trades yet.</div>';
+ return `<table><tr><th>Period</th><th class="n">Trades</th><th class="n">Win rate</th><th class="n">P/L</th><th class="n">Balance</th><th class="n">Avg win / loss</th><th class="n">Drawdown</th><th>Best setup</th><th class="n">Rules cost</th></tr>${rows.slice().reverse().map(p=>`<tr><td>${esc(p.period)}</td><td class="n">${p.trades}</td><td class="n">${pct(p.win_rate)}</td><td class="n">${jrPnl(p.total_pnl)}</td><td class="n">${money(p.ending_balance)}</td><td class="n">${money(p.avg_winner)} / ${money(p.avg_loser)}</td><td class="n">${money(p.drawdown.drop)}</td><td>${esc(p.best_setup||'—')}</td><td class="n">${money(p.rules_cost)}</td></tr>`).join('')}</table>`}
+LOAD.journal=async()=>{const sel=$('#jr-view'),cur=sel.value;const pods=await j('/api/journal/pods');
+ sel.innerHTML='<option value="">All pods (Master)</option>'+pods.map(p=>`<option value="${esc(p.pod)}">${esc(p.pod)}</option>`).join('');sel.value=pods.some(p=>p.pod===cur)?cur:'';
+ $('#jr-pods').innerHTML=pods.map(p=>`<option value="${esc(p.pod)}">`).join('');if(sel.value)$('#jf-pod').value=sel.value;
+ if(!$('#jf-entry_at').value)$('#jf-entry_at').value=nowLocal();
+ const q=sel.value?`?pod=${encodeURIComponent(sel.value)}`:'';const [S,T]=await Promise.all([j('/api/journal/summary'+q),j('/api/journal/trades'+q)]);const a=S.all_time;
+ $('#jr-tiles').innerHTML=[["Balance",money(S.current_balance),`started at ${money(S.starting_balance)}`],["Total P/L",jrPnl(a.total_pnl),`${a.trades} closed · ${S.open_trades} open`],["Win rate",pct(a.win_rate),`${a.winners} winners / ${a.trades} trades`],["Avg winner vs loser",a.win_loss_ratio==null?'—':a.win_loss_ratio+'×',`${money(a.avg_winner)} vs ${money(a.avg_loser)} (want > 1.0×)`],["Biggest drawdown",money(a.drawdown.drop),a.drawdown.drop_pct?pct(a.drawdown.drop_pct)+' from a high':'from a high'],["Best setup",esc(a.best_setup||'—'),a.worst_setup?'Worst: '+esc(a.worst_setup):''],["Broken rules cost",money(a.rules_cost),`${a.rules_broken} times · plan followed ${a.plan_followed}/${a.plan_answered}`]]
+  .map(([h,b,c])=>`<div class="card"><h3>${h}</h3><div class="big">${b}</div><div class="muted">${c}</div></div>`).join('');
+ $('#jr-podtab').innerHTML=pods.length?`<table><tr><th>Pod</th><th class="n">Start</th><th class="n">Balance</th><th class="n">P/L</th><th class="n">Trades</th><th class="n">Win rate</th><th></th></tr>${pods.map(p=>`<tr><td>${esc(p.pod)}</td><td class="n">${money(p.starting_balance)}</td><td class="n">${money(p.balance)}</td><td class="n">${jrPnl(p.total_pnl)}</td><td class="n">${p.trades}${p.open_trades?` (+${p.open_trades} open)`:''}</td><td class="n">${pct(p.win_rate)}</td><td><a href="/api/journal/excel/pod/${encodeURIComponent(p.pod)}">.xlsx</a></td></tr>`).join('')}</table>`:'<div class="muted">No pods yet. Saving your first trade creates the "Main" pod.</div>';
+ const pc=!sel.value?'<th>Pod</th>':'';const pd=t=>!sel.value?`<td>${esc(t.pod)}</td>`:'';
+ const contract=t=>`<b>${esc(t.ticker)}</b> ${t.strike} ${t.kind} ${esc(t.expiry)}${t.side==='short'?' <span class="chip">sold</span>':''}`;
+ const open=T.filter(t=>t.status==='open'),closed=T.filter(t=>t.status==='closed').reverse();
+ $('#jr-open').innerHTML=open.length?`<table><tr>${pc}<th>Contract</th><th>Entered</th><th class="n">Entry</th><th class="n">Qty</th><th class="n">Stop / target</th><th>Setup</th><th>Grade</th><th>Close it</th></tr>${open.map(t=>`<tr>${pd(t)}<td>${contract(t)}</td><td>${jrDt(t.entry_at)}</td><td class="n">${fmt(t.entry_price)}</td><td class="n">${t.contracts}</td><td class="n">${fmt(t.planned_stop)} / ${fmt(t.planned_target)}</td><td>${esc(t.setup_type||'')}</td><td>${esc(t.app_grade||'')}</td>
+  <td><div style="display:flex;gap:4px;flex-wrap:wrap"><input id="jx-p${t.id}" type="number" step="0.01" placeholder="exit price" style="width:95px"><input id="jx-d${t.id}" type="datetime-local" value="${nowLocal()}" style="width:180px"><select id="jx-f${t.id}" style="width:110px"><option value="">plan?</option><option value="true">followed</option><option value="false">broke plan</option></select><input id="jx-r${t.id}" placeholder="rules broken" style="width:130px"><button class="btn" onclick="jrClose(${t.id},this)">Close</button></div></td></tr>`).join('')}</table>`:'<div class="muted">No open trades.</div>';
+ $('#jr-closed').innerHTML=closed.length?`<table><tr>${pc}<th>Contract</th><th>Entered → exited</th><th class="n">Entry → exit</th><th class="n">Qty</th><th class="n">P/L</th><th class="n">P/L %</th><th class="n">Delta / IV</th><th>Setup</th><th>Grade</th><th>Held</th><th>Plan</th><th>Rules broken</th><th></th></tr>${closed.map(t=>`<tr>${pd(t)}<td>${contract(t)}</td><td>${jrDt(t.entry_at)} → ${jrDt(t.exit_at)}</td><td class="n">${fmt(t.entry_price)} → ${fmt(t.exit_price)}</td><td class="n">${t.contracts}</td><td class="n">${jrPnl(t.pnl)}</td><td class="n">${pct(t.pnl_pct)}</td><td class="n">${t.delta_entry==null?'—':fmt(t.delta_entry)} / ${t.iv_entry==null?'—':pct(t.iv_entry)}</td><td>${esc(t.setup_type||'')}</td><td>${esc(t.app_grade||'')}</td><td>${esc(t.held)}</td><td>${t.followed_plan==null?'—':t.followed_plan?'<span class="good">Y</span>':'<span class="bad">N</span>'}</td><td class="muted">${esc(t.rules_broken.join('; '))}${t.rule_cost_effective?` (${money(t.rule_cost_effective)})`:''}</td><td><button class="btn ghost" title="Delete this trade" onclick="jrDel(${t.id})">×</button></td></tr>`).join('')}</table>`:'<div class="muted">No closed trades yet.</div>';
+ $('#jr-week').innerHTML=jrPeriodTable(S.weekly.map(p=>({...p,period:'Week of '+p.period})));$('#jr-month').innerHTML=jrPeriodTable(S.monthly);
+ $('#jr-setups-t').innerHTML=a.setups.length?`<table><tr><th>Setup</th><th class="n">Trades</th><th class="n">Winners</th><th class="n">Win rate</th><th class="n">Total P/L</th><th class="n">Avg grade</th></tr>${a.setups.map(x=>`<tr><td>${esc(x.setup)}</td><td class="n">${x.trades}</td><td class="n">${x.winners}</td><td class="n">${pct(x.win_rate)}</td><td class="n">${jrPnl(x.total_pnl)}</td><td class="n">${esc(x.avg_grade||'—')}</td></tr>`).join('')}</table>`:'<div class="muted">No closed trades yet.</div>';
+ $('#jr-rules').innerHTML=a.rules.length?`<table><tr><th>Rule broken</th><th class="n">Times</th><th class="n">Cost</th></tr>${a.rules.map(x=>`<tr><td>${esc(x.rule)}</td><td class="n">${x.times}</td><td class="n bad">${money(x.cost)}</td></tr>`).join('')}<tr><td><b>Total</b></td><td class="n">${a.rules_broken}</td><td class="n bad"><b>${money(a.rules_cost)}</b></td></tr></table>`:'<div class="muted">No broken rules logged. Nice.</div>'};
+const jrErr=e=>typeof e?.detail==='string'?e.detail:Array.isArray(e?.detail)?e.detail.map(d=>(d.loc||[]).slice(-1)[0]+': '+d.msg).join('; '):'Something went wrong';
+async function jrAdd(b){const F=['pod','ticker','kind','side','strike','expiry','entry_at','entry_price','contracts','delta_entry','iv_entry','planned_stop','planned_target','setup_type','app_grade','fees','exit_at','exit_price','followed_plan','rules_broken','notes'];
+ const body={};F.forEach(f=>{const v=$('#jf-'+f).value.trim();if(v!=='')body[f]=f==='followed_plan'?v==='true':v});if(body.iv_entry!=null){body.iv_entry_pct=Number(body.iv_entry);delete body.iv_entry}
+ b.disabled=true;$('#jf-msg').textContent='Saving…';try{const t=await post('/api/journal/trades',body);$('#jf-msg').innerHTML=`<span class="good">Saved #${t.id}${t.greeks_source&&t.greeks_source.startsWith('chain')?' (delta and IV read from the chain)':''}.</span>`;
+  ['ticker','strike','entry_price','delta_entry','iv_entry','planned_stop','planned_target','fees','exit_at','exit_price','followed_plan','rules_broken','notes'].forEach(f=>$('#jf-'+f).value='');$('#jf-entry_at').value=nowLocal();LOAD.journal()}
+ catch(e){$('#jf-msg').innerHTML=`<span class="bad">${esc(jrErr(e))}</span>`}finally{b.disabled=false}}
+async function jrClose(id,b){const p=$('#jx-p'+id).value;if(p===''){$('#jx-p'+id).focus();return}const body={exit_price:Number(p),exit_at:$('#jx-d'+id).value||null};const f=$('#jx-f'+id).value;if(f)body.followed_plan=f==='true';const r=$('#jx-r'+id).value.trim();if(r)body.rules_broken=r;
+ b.disabled=true;try{await post(`/api/journal/trades/${id}/close`,body);LOAD.journal()}catch(e){$('#jr-msg').innerHTML=`<span class="bad">${esc(jrErr(e))}</span>`;b.disabled=false}}
+async function jrDel(id){if(!confirm('Delete trade #'+id+'? This removes it from the journal and the Excel files.'))return;try{await post('/api/journal/trades/'+id+'/delete')}catch(e){$('#jr-msg').innerHTML=`<span class="bad">${esc(jrErr(e))}</span>`}LOAD.journal()}
+async function jrPod(){const name=$('#jp-name').value.trim();if(!name)return;const bal=$('#jp-bal').value;try{await post('/api/journal/pods',{name,starting_balance:bal?Number(bal):null});$('#jp-name').value='';$('#jp-bal').value='';LOAD.journal()}catch(e){$('#jr-msg').innerHTML=`<span class="bad">${esc(jrErr(e))}</span>`}}
+async function jrRebuild(b){b.disabled=true;try{const r=await post('/api/journal/export');const n=Object.keys(r.files).length,e=Object.values(r.errors);$('#jr-msg').innerHTML=e.length?`<span class="bad">${esc(e.join(' '))}</span>`:`<span class="good">Rebuilt ${n} workbook${n===1?'':'s'}.</span>`}catch(e){$('#jr-msg').innerHTML=`<span class="bad">${esc(jrErr(e))}</span>`}finally{b.disabled=false}}
+function jrDownload(){const v=$('#jr-view').value;location.href=v?'/api/journal/excel/pod/'+encodeURIComponent(v):'/api/journal/excel/master'}
 preset('bcs');boot();
 </script>
 </body>

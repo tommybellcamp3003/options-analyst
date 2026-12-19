@@ -4,6 +4,7 @@ ledger, audit log and snapshot store."""
 from __future__ import annotations
 
 import math
+import time
 from datetime import date, timedelta
 from functools import lru_cache
 from pathlib import Path
@@ -19,6 +20,7 @@ from .data.quality import check_quote
 from .engine.payoff import Leg, Position
 from .engine.stats import expected_move, historical_vol, size_by_risk, sma
 from .events import EventCalendar
+from .data.macro import apply_live_rate, live_allowed, vix_term_structure
 from .ingest import ingest
 from .paper import CATEGORIES, FillError, PaperPortfolio, RiskVeto
 from .regime import detect_regime
@@ -33,9 +35,9 @@ app = FastAPI(title="Options Analyst (AXIOM V3) - research and paper trading onl
 
 @lru_cache
 def ctx():
-    s = load_settings()
+    s = apply_live_rate(load_settings())
     store = Store()
-    return {"settings": s, "provider": make_provider(s), "store": store, "registry": Registry(store), "calendar": EventCalendar(),
+    return {"settings": s, "provider": make_provider(s), "store": store, "registry": Registry(store), "calendar": EventCalendar.for_settings(s), "calendar_at": time.time(),
             "risk": RiskManager()}
 
 
@@ -44,10 +46,39 @@ def _f(x: float) -> float | None:
 
 
 # ------------------------------------------------------------------ status
+def _fresh_settings():
+    """Settings with the risk-free rate refreshed (Treasury file is re-downloaded
+    at most every 12 hours; otherwise this is a cheap disk read)."""
+    c = ctx()
+    s = apply_live_rate(c["settings"])
+    for attr in ("rate", "r"):
+        if hasattr(c["provider"], attr):
+            setattr(c["provider"], attr, s.risk_free_rate)
+    return s
+
+
+def _calendar():
+    """Event calendar, rebuilt every 12 hours so earnings dates stay current."""
+    c = ctx()
+    if time.time() - c.get("calendar_at", 0) > 12 * 3600:
+        c["calendar"], c["calendar_at"] = EventCalendar.for_settings(c["settings"]), time.time()
+    return c["calendar"]
+
+
+def _vix_term(s) -> dict:
+    if not live_allowed(s.data_mode):
+        return {"available": False, "note": "Not loaded in synthetic demo mode"}
+    try:
+        return vix_term_structure()
+    except Exception as exc:  # noqa: BLE001
+        return {"available": False, "note": f"DATA UNAVAILABLE: {exc}"}
+
+
 @app.get("/api/status")
 def status():
-    s = ctx()["settings"]
+    s = _fresh_settings()
     return {"phase": 3, "data_mode": s.data_mode, "universe": s.universe, "risk_free_rate": s.risk_free_rate,
+            "rate_source": s.rate_source,
             "real_money_execution": "DISABLED (no order code exists; network guard blocks order endpoints)",
             "allowed_hosts": {h: list(p) for h, p in ALLOWED.items()},
             "risk_limits": ctx()["risk"].limits.__dict__,
@@ -88,7 +119,7 @@ class CalcIn(BaseModel):
 
 @app.post("/api/calculator")
 def calculator(inp: CalcIn):
-    s = ctx()["settings"]
+    s = _fresh_settings()
     r = s.risk_free_rate if inp.rate is None else inp.rate
     today = inp.valuation_date or date.today()
     try:
@@ -139,7 +170,7 @@ def calculator(inp: CalcIn):
         out["sizing"] = {"risk_budget": round(inp.paper_equity * inp.risk_fraction, 2),
                          "max_units": size_by_risk(inp.paper_equity, inp.risk_fraction, ml)}
     dte = (min(pos.expiries) - today).days if pos.expiries else None
-    events = ctx()["calendar"].warnings_for(inp.ticker.upper(), today, min(pos.expiries) if pos.expiries else today)
+    events = _calendar().warnings_for(inp.ticker.upper(), today, min(pos.expiries) if pos.expiries else today)
     dec = ctx()["risk"].evaluate(pos, inp.ticker.upper(), SECTORS.get(inp.ticker.upper(), "other"),
                                  inp.paper_equity, [], dte=dte, event_warnings=events)
     out["risk"] = dec.as_dict()
@@ -169,7 +200,7 @@ def watchlist():
                     "chg_5d": _f(closes[-1] / closes[-6] - 1) if len(closes) > 5 else None,
                     "hv20": _f(historical_vol(closes, 20)) if len(closes) > 21 else None,
                     "trend": ("above" if closes[-1] > sma(closes, 50) else "below") + " 50d avg" if len(closes) >= 50 else None,
-                    "events_8w": c["calendar"].warnings_for(sym, today, today + timedelta(weeks=8)),
+                    "events_8w": _calendar().warnings_for(sym, today, today + timedelta(weeks=8)),
                     "strategy_matches": [], "sentiment": None, "flow": None}
         except Exception as exc:  # noqa: BLE001
             row["error"] = f"DATA UNAVAILABLE: {exc}"
@@ -184,15 +215,29 @@ def regime(symbol: str = "SPY"):
     except Exception as exc:  # noqa: BLE001 - a data outage must not break the dashboard
         return {"symbol": symbol, "as_of": None, "labels": ["UNCERTAIN"], "metrics": {},
                 "notes": [f"DATA UNAVAILABLE: {exc}"], "data_label": "UNAVAILABLE"}
-    rg = detect_regime([b.close for b in h.bars], h.bars[-1].day if h.bars else None)
+    vt = _vix_term(ctx()["settings"])
+    vix = vt.get("vix") if vt.get("available") and symbol.upper() == "SPY" else None
+    rg = detect_regime([b.close for b in h.bars], h.bars[-1].day if h.bars else None, vix=vix)
     return {"symbol": symbol, "as_of": rg.as_of, "labels": rg.labels, "metrics": rg.metrics, "notes": rg.notes,
-            "data_label": h.provenance.label}
+            "data_label": h.provenance.label, "vix_term": vt}
+
+
+@app.get("/api/positioning")
+def positioning():
+    """FINRA daily short volume for the universe and CFTC weekly futures positioning (descriptive only)."""
+    s = ctx()["settings"]
+    if not live_allowed(s.data_mode):
+        return {"finra": {"available": False, "note": "Not loaded in synthetic demo mode"},
+                "cftc": {"available": False, "note": "Not loaded in synthetic demo mode"}}
+    from .data.positioning import safe_positioning
+
+    return safe_positioning(s.universe)
 
 
 @app.get("/api/events")
 def events(days: int = 90):
     today = date.today()
-    return [e.__dict__ for e in ctx()["calendar"].between(today, today + timedelta(days=days))]
+    return [e.__dict__ for e in _calendar().between(today, today + timedelta(days=days))]
 
 
 @app.get("/api/chain/{symbol}")
@@ -435,7 +480,7 @@ def intel():
     from .lab.live import LiveDesk
 
     c = ctx()
-    return IntelDesk(c["settings"], c["store"], c["provider"], c["calendar"],
+    return IntelDesk(c["settings"], c["store"], c["provider"], _calendar(),
                      scan_fn=lambda: LiveDesk(c["registry"], c["provider"], c["store"]).scan())
 
 
@@ -498,6 +543,143 @@ def intel_briefing_get(bid: int):
     if not b:
         raise HTTPException(404, "No such briefing")
     return _iso([b])[0]
+
+
+# ---------------------------------------------------------- trading journal
+from .journal import Journal, JournalError  # noqa: E402
+
+
+@lru_cache
+def journal() -> Journal:
+    c = ctx()
+    return Journal(c["store"], provider=c["provider"])
+
+
+class PodIn(BaseModel):
+    name: str
+    starting_balance: float | None = Field(default=None, gt=0, le=100_000_000)
+    note: str | None = Field(default=None, max_length=500)
+
+
+class TradeIn(BaseModel):
+    """All fields optional so the same model serves add (required ones are
+    checked by the journal) and partial edits."""
+    pod: str | None = None
+    ticker: str | None = None
+    kind: str | None = None
+    side: str | None = None
+    strike: float | None = None
+    expiry: str | None = None
+    entry_at: str | None = None
+    entry_price: float | None = None
+    contracts: int | None = None
+    exit_at: str | None = None
+    exit_price: float | None = None
+    fees: float | None = None
+    delta_entry: float | None = None
+    iv_entry: float | None = None
+    iv_entry_pct: float | None = None  # always a percent (32 = 32%); the dashboard sends this
+    planned_stop: float | None = None
+    planned_target: float | None = None
+    followed_plan: bool | None = None
+    setup_type: str | None = Field(default=None, max_length=64)
+    app_grade: str | None = Field(default=None, max_length=8)
+    rules_broken: list[str] | str | None = None
+    rule_cost: float | None = None
+    notes: str | None = Field(default=None, max_length=2000)
+
+
+class CloseIn(BaseModel):
+    exit_price: float = Field(ge=0)
+    exit_at: str | None = None
+    followed_plan: bool | None = None
+    rules_broken: list[str] | str | None = None
+    rule_cost: float | None = None
+    notes: str | None = Field(default=None, max_length=2000)
+
+
+def _jcall(fn, *a, **k):
+    try:
+        return fn(*a, **k)
+    except JournalError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except KeyError as exc:
+        raise HTTPException(404, f"Not found: {exc.args[0]}") from exc
+
+
+def _jiso(x):
+    if isinstance(x, dict):
+        return {k: _jiso(v) for k, v in x.items()}
+    if isinstance(x, list):
+        return [_jiso(v) for v in x]
+    return x.isoformat() if hasattr(x, "isoformat") else x
+
+
+@app.get("/api/journal/pods")
+def journal_pods():
+    return _jiso(journal().summary(None)["pods"])
+
+
+@app.post("/api/journal/pods")
+def journal_pod_save(body: PodIn):
+    p = _jcall(journal().set_pod, body.name, body.starting_balance, body.note)
+    return _jiso(p) | {"export": journal().export()}
+
+
+@app.get("/api/journal/trades")
+def journal_trades(pod: str | None = None):
+    return _jiso(journal().trades(pod))
+
+
+@app.post("/api/journal/trades")
+def journal_add(body: TradeIn):
+    return _jiso(_jcall(journal().add_trade, body.model_dump(exclude_none=True)))
+
+
+@app.post("/api/journal/trades/{tid}/edit")
+def journal_edit(tid: int, body: TradeIn):
+    return _jiso(_jcall(journal().update_trade, tid, body.model_dump(exclude_unset=True)))
+
+
+@app.post("/api/journal/trades/{tid}/close")
+def journal_close(tid: int, body: CloseIn):
+    extra = body.model_dump(exclude_none=True, exclude={"exit_price", "exit_at"})
+    return _jiso(_jcall(journal().close_trade, tid, body.exit_price, body.exit_at, **extra))
+
+
+@app.post("/api/journal/trades/{tid}/delete")
+def journal_delete(tid: int):
+    _jcall(journal().delete_trade, tid)
+    return {"ok": True}
+
+
+@app.get("/api/journal/summary")
+def journal_summary(pod: str | None = None):
+    return _jiso(_jcall(journal().summary, pod))
+
+
+@app.post("/api/journal/export")
+def journal_export():
+    return journal().export()
+
+
+@app.get("/api/journal/excel/master")
+def journal_excel_master():
+    j = journal()
+    j.export()
+    return FileResponse(j.master_path(), filename="Trading Journal - Master.xlsx",
+                        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+
+@app.get("/api/journal/excel/pod/{pod}")
+def journal_excel_pod(pod: str):
+    j = journal()
+    p = j.pod(pod)
+    if p is None:
+        raise HTTPException(404, "No such pod")
+    j.export()
+    return FileResponse(j.pod_path(p["name"]), filename=f"Trading Journal - {p['name']}.xlsx",
+                        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 
 @app.get("/")

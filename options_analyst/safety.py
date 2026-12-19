@@ -41,6 +41,14 @@ ALLOWED: dict[str, tuple[str, ...]] = {
     "api.stocktwits.com": ("/api/2/streams/symbol/",),
     "www.cnbc.com": ("/id/",),
     "rss.nytimes.com": ("/services/xml/rss/",),
+    # Earnings dates (free key). Calendar endpoint only.
+    "finnhub.io": ("/api/v1/calendar/earnings",),
+    # Free official files: Treasury yield curve (risk-free rate) and Cboe VIX history.
+    "home.treasury.gov": ("/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/",),
+    "cdn-api.cboe.com": ("/api/global/us_indices/daily_prices/",),
+    # Free positioning data: FINRA daily short volume, CFTC weekly futures positioning.
+    "cdn.finra.org": ("/equity/regsho/daily/",),
+    "publicreporting.cftc.gov": ("/resource/gpe5-46if.json",),
 }
 
 # Defence in depth: even on an allowed host these fragments are always blocked.

@@ -30,6 +30,8 @@ class Settings:
     universe: list[str] = field(default_factory=lambda: list(DEFAULT_UNIVERSE))
     starting_paper_equity: float = 100_000.0
     data_provider: str = "auto"  # auto | tradier | yahoo | fixture
+    finnhub_key: str | None = None
+    rate_source: str = "fixed default"
 
     @property
     def data_mode(self) -> str:
@@ -55,6 +57,7 @@ def load_settings() -> Settings:
         universe=[s.strip().upper() for s in uni.split(",")] if uni else list(DEFAULT_UNIVERSE),
         starting_paper_equity=float(os.environ.get("OA_PAPER_EQUITY", "100000")),
         data_provider=os.environ.get("OA_DATA_PROVIDER", "auto").lower(),
+        finnhub_key=os.environ.get("FINNHUB_API_KEY") or None,
     )
 
 

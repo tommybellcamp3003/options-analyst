@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from sqlalchemy import (
-    JSON, Column, DateTime, Float, Integer, MetaData, String, Table, create_engine, insert, select,
+    JSON, Boolean, Column, Date, DateTime, Float, Integer, MetaData, String, Table, create_engine, insert, select,
 )
 
 metadata = MetaData()
@@ -43,6 +43,48 @@ transactions = Table(
     Column("fees", Float),
     Column("cash_delta", Float, nullable=False),
     Column("meta", JSON),
+)
+
+# Trading Journal (the owner's own trades). Unlike the tables above these rows
+# can be corrected or removed, because they are typed in by a person; every
+# change is written to the audit log.
+journal_pods = Table(
+    "journal_pods", metadata,
+    Column("id", Integer, primary_key=True),
+    Column("name", String(64), nullable=False, unique=True),
+    Column("starting_balance", Float, nullable=False),
+    Column("note", String(500)),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+)
+
+journal_trades = Table(
+    "journal_trades", metadata,
+    Column("id", Integer, primary_key=True),
+    Column("pod", String(64), nullable=False, index=True),
+    Column("ticker", String(16), nullable=False),
+    Column("kind", String(4), nullable=False),  # call | put
+    Column("side", String(5), nullable=False),  # long (bought) | short (sold)
+    Column("strike", Float, nullable=False),
+    Column("expiry", Date, nullable=False),
+    Column("entry_at", DateTime, nullable=False),  # local time as entered
+    Column("entry_price", Float, nullable=False),  # per share, like the quote
+    Column("contracts", Integer, nullable=False),
+    Column("exit_at", DateTime),
+    Column("exit_price", Float),
+    Column("fees", Float, nullable=False, default=0.0),
+    Column("delta_entry", Float),
+    Column("iv_entry", Float),  # decimal, 0.32 = 32%
+    Column("greeks_source", String(64)),  # "entered" or the chain it was read from
+    Column("planned_stop", Float),
+    Column("planned_target", Float),
+    Column("followed_plan", Boolean),
+    Column("setup_type", String(64)),
+    Column("app_grade", String(8)),
+    Column("rules_broken", JSON),  # list of short rule names
+    Column("rule_cost", Float),  # optional override of what breaking the rules cost
+    Column("notes", String(2000)),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+    Column("updated_at", DateTime(timezone=True), nullable=False),
 )
 
 
